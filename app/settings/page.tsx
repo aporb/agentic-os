@@ -16,7 +16,7 @@ export default async function SettingsPage() {
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
-          Read-mostly view of the Console's runtime configuration.
+          Read-mostly view of the Console&apos;s runtime configuration.
         </p>
       </header>
 
