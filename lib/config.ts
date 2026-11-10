@@ -71,8 +71,27 @@ export function getConfig(): Config {
     ),
   } as Config;
 
+  merged.vault_path = normalizeHostPath(merged.vault_path);
   cached = merged;
   return merged;
+}
+
+/**
+ * hermes/install.sh runs under Git Bash on Windows and writes $HOME-style
+ * paths such as "/c/Users/me/Documents/Second Brain". Node's path.resolve on
+ * win32 turns that into "C:\c\Users\…", so the vault silently looks empty.
+ * Translate MSYS drive paths and a leading "~" into real host paths.
+ */
+export function normalizeHostPath(p: string): string {
+  if (!p) return p;
+  if (p === "~" || p.startsWith("~/") || p.startsWith("~\\")) {
+    p = join(homedir(), p.slice(1));
+  }
+  if (process.platform === "win32") {
+    const m = p.match(/^\/([a-zA-Z])(?:\/(.*))?$/);
+    if (m) return `${m[1].toUpperCase()}:\\${(m[2] ?? "").replace(/\//g, "\\")}`;
+  }
+  return p;
 }
 
 export function clearConfigCache() {

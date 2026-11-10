@@ -39,9 +39,14 @@ pack: bridge
      - Check if `<vault>/skills/<pack>/<name>.md` exists. If yes, skip (user override wins).
      - Otherwise, copy the file to the target.
 
-4. Report counts: shipped, skipped (overridden), updated.
+4. Register them as native Hermes skills so chat, voice and messaging surfaces can load them (Hermes discovers `<category>/<name>/SKILL.md`, not flat files):
+   `python <console>/scripts/register_hermes_skills.py` for the default profile, and
+   `python <console>/scripts/register_hermes_skills.py --profile <name>` for each extra profile (e.g. a voice profile).
+   The script applies the same vault-override rule and only rewrites its own managed category, `agentic-os-skills/`.
 
-5. Tell Hermes to reload skill registry (the bridge can't directly reload, but the user can run `/skills` to refresh).
+5. Report counts: shipped, skipped (overridden), updated.
+
+6. Tell Hermes to reload skill registry (the bridge can't directly reload, but the user can run `/skills` to refresh).
 
 ## Failure modes
 

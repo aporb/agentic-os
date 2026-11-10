@@ -15,6 +15,7 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Network,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -23,6 +24,7 @@ const items = [
   { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/skills", label: "Skills", icon: Sparkles },
   { href: "/wiki", label: "Wiki", icon: BookOpen },
+  { href: "/graph", label: "Graph", icon: Network },
   { href: "/journal", label: "Journal", icon: CalendarDays },
   { href: "/sources", label: "Sources", icon: Inbox },
   { href: "/automations", label: "Automations", icon: Clock },

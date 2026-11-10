@@ -27,6 +27,7 @@ Seven primary surfaces:
 - **Today** — Hero zone with a generated standup, a vault activity timeline with relative dates, ⌘1–4 keyboard quick-launch for pinned skills, a 30-day vault-write sparkline, and a Hermes status panel with a live countdown to the next scheduled run.
 - **Skills** — All seven C-suite packs as cards. Click into a pack, click a skill, fill the form, hit Run. Output streams back; the artifact reveals into an accent-bordered panel with a one-click "Open in Wiki."
 - **Wiki** — Tree view of your second brain on the left, recently-updated list on the right with status-tinted pills (draft / reviewed / stable). Markdown view with `[[wikilinks]]` resolved, code highlighting, frontmatter editor.
+- **Graph** — Your vault as a 3D network: every note a node, every `[[wikilink]]` an edge. Search, top hubs, group legend, and an inspector with linked notes. `/graph?focus=wiki/<note>.md` jumps straight to a note, so your agent can link you to the page it answered from.
 - **Journal** — Daily entries by date. You own this zone — agent reads only.
 - **Sources** — Drag-drop PDFs, URLs, or transcripts. They land as `unread` and your agent ingests them into wiki pages.
 - **Automations** — Live view of every cron job registered with Hermes, with last-run status and next-run timestamp.
@@ -75,21 +76,27 @@ The Console degrades gracefully when api_server is offline — sessions and cron
 
 ## The C-suite
 
-All seven packs ship now. **60 skills total.** Each pack is a folder of plain-English markdown skill files your agent reads and follows.
+All seven packs ship now. **63 skills total.** Each pack is a folder of plain-English markdown skill files your agent reads and follows.
 
 | Pack | Dir | Skills | Examples |
 |------|-----|--------|----------|
-| **CEO** | `ceo/` | 7 | Daily standup · Weekly review · Meeting prep · Competitor research · Strategic decision brief · Investor update · OKR check |
+| **CEO** | `ceo/` | 8 | Daily standup · Weekly review · Meeting prep · Competitor research · Strategic decision brief · Investor update · OKR check · Phone errand |
 | **Revenue** | `cro/` | 7 | Prospect research · Cold outreach email · Follow-up sequence · Sales call prep · Proposal draft · Pipeline health report · Win-loss debrief |
 | **Marketing** | `cmo/` | 6 | Blog post · Newsletter issue · LinkedIn post set · Content calendar · SEO keyword research · Case study draft |
 | **Product** | `cpo/` | 11 | Feature spec · User feedback synthesis · Backlog prioritization · Sprint planning brief · User story mapping · Release notes · Bug triage · Competitor product audit · Roadmap narrative · Onboarding analysis · NPS synthesis |
 | **Engineering** | `cto/` | 11 | Technical spec · OpenCode delegation · Code review · Dependency audit · Security review · ADR · Infrastructure cost audit · Incident postmortem · Dev onboarding doc · Smart commit · Tech debt register |
-| **AI Ops** | `caio/` | 11 | AI stack audit · Agent workflow design · Skill file authoring · Prompt library update · Model benchmarking · AI vendor research · LLM cost optimization · Automation failure triage · AI risk assessment · Data pipeline design · AI adoption briefing |
-| **Finance** | `cfo/` | 7 | Monthly financial summary · Unit economics · Pricing strategy brief · Investor metrics package · Expense audit · Runway scenario model · Tax prep data pull |
+| **AI Ops** | `caio/` | 12 | AI stack audit · Agent workflow design · Skill file authoring · Prompt library update · Model benchmarking · AI vendor research · LLM cost optimization · Automation failure triage · AI risk assessment · Data pipeline design · AI adoption briefing · Brain switch |
+| **Finance** | `cfo/` | 8 | Monthly financial summary · Unit economics · Pricing strategy brief · Investor metrics package · Expense audit · Runway scenario model · Tax prep data pull · Invoice draft |
 
 Customize any skill by dropping an edited copy into `<vault>/skills/<pack>/<name>.md`. **Vault overrides always win.** `git pull` on the Console code never clobbers your customizations.
 
 In the UI, packs use functional labels: **CEO · Revenue · Marketing · Product · Engineering · AI Ops · Finance**. Internal directory names stay stable (`ceo/cro/cmo/cpo/cto/caio/cfo`).
+
+## Talk to it
+
+Hermes already ships a wake word, hands-free voice with barge-in, free text-to-speech, screen vision, browser control and Telegram voice notes. The [`voice-profile-setup`](hermes/bridge/voice-profile-setup.md) bridge wires them into a dedicated Hermes profile with its own wake phrase, persona, voice and model (plus an OpenRouter fallback and spoken model switching via `caio/brain-switch`). Your default profile and messaging bots stay as they are. Pair it with Hermes' bundled `google-workspace` skill for Calendar, Gmail drafts, Drive and Sheets, and the official `telephony` skill for outbound calls.
+
+Pack skills are flat markdown files; run `python scripts/register_hermes_skills.py [--profile <name>]` so Hermes' chat, voice and messaging surfaces can load them too.
 
 ## The vault
 
