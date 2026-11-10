@@ -23,7 +23,7 @@ inputs:
     description: The specific area of your product to compare — e.g. "onboarding", "skill runner", "integrations". Defaults to full product.
     required: false
   - name: audit_depth
-    description: "shallow" (positioning and key features only, ~30 min) or "deep" (full UX teardown including review mining, ~90 min). Defaults to "shallow".
+    description: '"shallow" (positioning and key features only, ~30 min) or "deep" (full UX teardown including review mining, ~90 min). Defaults to "shallow".'
     required: false
 output_artifact: "wiki/product-audit-[competitor-slug].md"
 frequency: on-demand
