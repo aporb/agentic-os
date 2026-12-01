@@ -97,7 +97,17 @@ Local machine setup (not in the repo): Hermes profile `jarvis` cloned from defau
 - Telephony: Twilio number + Vapi or Bland.ai credentials (paid).
 - Restart the Console (`npm run build && npm start`) to serve `/graph`.
 
-## Not built, and why
+## Follow-up: live HUD mirror (shipped)
 
-- Live "graph flies to the note while it talks". It needs the Console to observe Hermes' live turns, i.e. a chat surface, which AGENTS.md rules out. The agent offers a `/graph?focus=` link instead.
-- Per-model UI skin change. That's a cosmetic Hermes `skin` setting; left to the user.
+The two items previously left out are now built without a chat surface. A Hermes plugin observes the turn and the Console only displays it:
+
+| Piece | Files |
+|------|-------|
+| Hermes plugin `agentic-os-live` (hooks `pre_transcription`, `pre_llm_call`, `pre_tool_call`, `post_llm_call`, `agent_loop_stopped`) writes `~/.hermes/agentic-os/live.json`: state, heard, said, tool, focus, model | `hermes/plugins/agentic-os-live/` |
+| Install alongside skills (`hermes -p <profile> plugins enable agentic-os-live` once) | `scripts/register_hermes_skills.py` |
+| Read-only `GET /api/live` | `app/api/live/route.ts` |
+| Brain HUD: ring LISTENING / THINKING / WORKING / SPEAKING, YOU / assistant captions, "using <tool>", flies to the vault note, skill or MCP server in focus, reskins when the model family changes | `components/brain/brain-view.tsx` |
+
+Verified with real `hermes -p <profile> -z` turns: states thinking → working (search_files, read_file) → speaking, focus resolved to `wiki/teardowns/<slug>.md`, HUD flew to the node and showed captions.
+
+Still not built: in-Console microphone or hands-free toggle (that would be a chat surface). Hands-free stays in Hermes voice mode with the wake phrase.

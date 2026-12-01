@@ -29,6 +29,36 @@ const LINKS = [
   ["Today", "/today"], ["Skills", "/skills"], ["Wiki", "/wiki"], ["Teardowns", "/teardowns"],
   ["Tools", "/tools"], ["Journal", "/journal"], ["Sources", "/sources"], ["Settings", "/settings"],
 ] as const;
+type LiveState = "listening" | "thinking" | "working" | "speaking" | "idle";
+type Live = {
+  state?: LiveState; heard?: string; said?: string; tool?: string | null; focus?: string | null;
+  model?: string; platform?: string; at?: number; turn_started?: number; speak_until?: number; installed?: boolean;
+};
+
+/** Map the plugin's focus hint (vault path, "skill:<name>", "mcp:<server>") onto a Brain node id. */
+function resolveFocus(f: string, nodes: BrainNode[]): string | null {
+  if (f.startsWith("skill:")) {
+    const name = f.slice(6);
+    return nodes.find((n) => n.type === "Skills" && n.id.endsWith(`/${name}`))?.id ?? null;
+  }
+  if (f.startsWith("mcp:")) return nodes.find((n) => n.id === `tool:mcp:${f.slice(4)}`)?.id ?? null;
+  const p = f.replace(/\\/g, "/").replace(/^\/+/, "").toLowerCase();
+  const exact = nodes.find((n) => n.id.toLowerCase() === p);
+  if (exact) return exact.id;
+  const base = p.split("/").pop()!.replace(/\.md$/, "");
+  return nodes.find((n) => n.id.toLowerCase().endsWith(`/${base}.md`))?.id
+    ?? nodes.find((n) => n.title.toLowerCase() === base.replace(/[-_]/g, " "))?.id ?? null;
+}
+
+/** Each brain gets its own skin: index into THEMES by model family. */
+function themeForModel(model: string): number {
+  const m = model.toLowerCase();
+  if (m.includes("fable")) return 1;
+  if (m.includes("grok") || m.includes("gemini")) return 2;
+  if (m.includes("sonnet") || m.includes("haiku") || m.includes("gpt")) return 3;
+  return 0;
+}
+
 const idOf = (e: string | SimNode) => (typeof e === "string" ? e : e.id);
 const mono = "font-[family-name:var(--font-mono)]";
 
@@ -256,6 +286,45 @@ export function BrainView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [td]);
 
+  // ---------- live turn mirror (agentic-os-live Hermes plugin) ----------
+  const [live, setLive] = useState<Live>({ state: "idle" });
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const r = await fetch("/api/live", { headers: auth }).then((x) => x.json()).catch(() => null);
+      if (!stop && r) setLive(r as Live);
+    };
+    void tick();
+    const id = setInterval(() => void tick(), 1000);
+    return () => { stop = true; clearInterval(id); };
+  }, [auth]);
+
+  const now = Date.now();
+  const liveAge = live.at ? now - live.at : Infinity;
+  const liveState: LiveState =
+    live.state === "speaking" ? (live.speak_until && now < live.speak_until ? "speaking" : "idle")
+    : live.state && live.state !== "idle" && liveAge < 120_000 ? live.state : "idle";
+  const turnFresh = !!live.turn_started && now - live.turn_started < 180_000;
+
+  // Fly to whatever the assistant is reading or citing.
+  const lastFocus = useRef<string | null>(null);
+  useEffect(() => {
+    const f = live.focus;
+    if (!f || f === lastFocus.current || !turnFresh) return;
+    lastFocus.current = f;
+    const id = resolveFocus(f, brain.nodes);
+    if (id) select(id);
+  }, [live.focus, turnFresh, brain.nodes, select]);
+
+  // New brain, new skin: reskin when the model family changes mid-session.
+  const lastModel = useRef<string | null>(null);
+  useEffect(() => {
+    const m = live.model;
+    if (!m) return;
+    if (lastModel.current !== null && lastModel.current !== m) setTheme(themeForModel(m));
+    lastModel.current = m;
+  }, [live.model]);
+
   const runSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = query.trim().toLowerCase();
@@ -268,8 +337,10 @@ export function BrainView({
 
   const sel = selected ? byId.get(selected) : undefined;
   const linked = sel ? [...(neighbors.get(sel.id) ?? [])].map((id) => byId.get(id)!).filter(Boolean).slice(0, 40) : [];
-  const ringState = voice.speaking ? "SPEAKING" : td.status === "running" ? "WORKING" : caption ? "REPORTING" : "IDLE";
-  const modelLabel = (brain.model ?? "no model").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
+  const ringState = voice.speaking ? "SPEAKING"
+    : liveState !== "idle" ? liveState.toUpperCase()
+    : td.status === "running" ? "WORKING" : caption ? "REPORTING" : "IDLE";
+  const modelLabel = (live.model ?? brain.model ?? "no model").replace(/^[a-z-]+\//, "").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
 
   const panel = "rounded-lg border border-white/[0.06] bg-[#0b0f14]/85 backdrop-blur-md";
   const label = `${mono} text-[10px] uppercase tracking-[0.18em] text-white/35`;
@@ -501,19 +572,29 @@ export function BrainView({
           ))}
         </div>
         {td.status === "running" && <div className={`${mono} max-w-[150px] text-center text-[9px] text-white/45`}>● REA is taking {td.target} apart…</div>}
+        {liveState === "working" && live.tool && <div className={`${mono} max-w-[170px] truncate text-center text-[9px] text-white/45`}>● using {live.tool}</div>}
       </div>
       </div>
 
       {/* BOTTOM: status caption (no input: talk to the assistant by voice or in Hermes) */}
       <div className="absolute bottom-4 left-1/2 flex w-[min(560px,92vw)] -translate-x-1/2 flex-col items-center gap-2">
-        {caption ? (
+        {turnFresh && (live.heard || live.said) ? (
+          <div className={`${panel} w-full space-y-1 px-4 py-2.5 text-[13px] leading-snug`} role="status" aria-live="polite">
+            {live.heard && <div className="text-white/50"><span className={`${mono} mr-2 text-[9px] tracking-[0.15em] text-white/30`}>YOU</span>{live.heard}</div>}
+            {live.said ? (
+              <div className="text-white/85"><span className={`${mono} mr-2 text-[9px] tracking-[0.15em]`} style={{ color: accent }}>{brain.agent.toUpperCase()}</span>{live.said}</div>
+            ) : (
+              <div className={`${mono} text-[10px] text-white/40`}>{liveState === "working" && live.tool ? `working: ${live.tool}…` : "thinking…"}</div>
+            )}
+          </div>
+        ) : caption ? (
           <div className={`${panel} relative w-full px-4 py-2.5 text-[13px] leading-snug text-white/85`} role="status">
             {caption}
             <button onClick={() => { setCaption(""); voice.stop(); }} className="absolute right-1.5 top-1.5 text-white/30 hover:text-white/70" aria-label="Dismiss"><X className="h-3 w-3" /></button>
           </div>
         ) : (
           <div className={`${mono} rounded-full border border-white/[0.06] bg-[#0b0f14]/70 px-3 py-1 text-[10px] text-white/35`}>
-            say &ldquo;reverse engineer &lt;site&gt;&rdquo; to {brain.agent}
+            {live.installed ? `say “hey ${brain.agent.toLowerCase()}” to wake ${brain.agent}` : <>say &ldquo;reverse engineer &lt;site&gt;&rdquo; to {brain.agent}</>}
           </div>
         )}
       </div>
