@@ -19,6 +19,8 @@ import {
   Orbit,
   ScanSearch,
   Wrench,
+  Images,
+  MonitorSmartphone,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -31,6 +33,8 @@ const items = [
   { href: "/graph", label: "Graph", icon: Network },
   { href: "/teardowns", label: "Teardowns", icon: ScanSearch },
   { href: "/tools", label: "Tools", icon: Wrench },
+  { href: "/library", label: "Library", icon: Images },
+  { href: "/preview", label: "Preview", icon: MonitorSmartphone },
   { href: "/journal", label: "Journal", icon: CalendarDays },
   { href: "/sources", label: "Sources", icon: Inbox },
   { href: "/automations", label: "Automations", icon: Clock },
