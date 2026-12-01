@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Crosshair, ExternalLink, Square, Volume2, VolumeX, X } from "lucide-react";
 import type { Brain, BrainNode, BrainType } from "@/lib/brain";
 import { speakableFromHtml, useVoice } from "@/components/voice/use-voice";
+import { SessionCards } from "@/components/brain/session-cards";
 
 // 3d-force-graph's chainable instance is loosely typed; keep it local.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -326,6 +327,13 @@ export function BrainView({
   }, [auth, build.status]);
   useEffect(() => { if (build.status === "running") setBuildOpen(true); }, [build.status, build.started]);
 
+  // ---------- coding-agent sessions (scripts/agent_session.py) ----------
+  const [coding, setCoding] = useState(false);
+  const announceSession = useCallback((line: string) => {
+    setCaption(line);
+    if (voice.enabled) void voice.speak(line);
+  }, [voice]);
+
   // Finished build → caption once (not on page load).
   const buildAnnounced = useRef<string | null>(null);
   useEffect(() => {
@@ -396,7 +404,7 @@ export function BrainView({
   const linked = sel ? [...(neighbors.get(sel.id) ?? [])].map((id) => byId.get(id)!).filter(Boolean).slice(0, 40) : [];
   const ringState = voice.speaking ? "SPEAKING"
     : liveState !== "idle" ? liveState.toUpperCase()
-    : td.status === "running" ? "WORKING" : build.status === "running" ? "BUILDING" : caption ? "REPORTING" : "IDLE";
+    : td.status === "running" ? "WORKING" : build.status === "running" ? "BUILDING" : coding ? "CODING" : caption ? "REPORTING" : "IDLE";
   const rawModel = live.model ?? brain.model ?? "no model";
   // Ollama tags look like "qwen3.5:9b-64k" or "huihui_ai/qwen3.5-abliterated:9b-64k"; cloud ids don't carry a ":size".
   const localBrain = /^[\w./-]+:[\w.]+(-64k)?$/i.test(rawModel);
@@ -652,6 +660,9 @@ export function BrainView({
           )}
         </div>
       )}
+
+      {/* CODING-AGENT SESSIONS */}
+      <SessionCards auth={auth} panel={panel} mono={mono} accent={accent} onAnnounce={announceSession} onRunning={setCoding} />
       </div>
 
       {/* RIGHT: filter + ring + modes */}

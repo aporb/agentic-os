@@ -22,6 +22,7 @@ import {
   Images,
   MonitorSmartphone,
   BrainCircuit,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -33,6 +34,7 @@ const items = [
   { href: "/memory", label: "Memory", icon: BrainCircuit },
   { href: "/wiki", label: "Wiki", icon: BookOpen },
   { href: "/graph", label: "Graph", icon: Network },
+  { href: "/sessions", label: "Sessions", icon: Bot },
   { href: "/teardowns", label: "Teardowns", icon: ScanSearch },
   { href: "/tools", label: "Tools", icon: Wrench },
   { href: "/library", label: "Library", icon: Images },
