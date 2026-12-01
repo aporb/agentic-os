@@ -334,6 +334,37 @@ export function BrainView({
     if (voice.enabled) void voice.speak(line);
   }, [voice]);
 
+  // ---------- daily brief (scripts/daily_brief.py) ----------
+  // First visit of the day: show the brief's headline as the caption (no autoplay). The Brief button reads it aloud.
+  const [briefBusy, setBriefBusy] = useState(false);
+  const loadBrief = useCallback(async (fresh: boolean): Promise<string | null> => {
+    const get = () => fetch("/api/brief", { headers: auth }).then((r) => r.json()).catch(() => null);
+    let b = await get();
+    const stale = !b?.headline || b.date !== new Date().toLocaleDateString("en-CA") || Date.now() - new Date(b.generated).getTime() > 30 * 60_000;
+    if (fresh || stale) b = await fetch("/api/brief", { method: "POST", headers: auth }).then((r) => r.json()).catch(() => b);
+    return b?.headline ?? null;
+  }, [auth]);
+  useEffect(() => {
+    const key = "aos.brief.greeted";
+    const today = new Date().toLocaleDateString("en-CA");
+    let greeted: string | null = null;
+    try { greeted = localStorage.getItem(key); } catch { /* storage blocked */ }
+    if (greeted === today) return;
+    void loadBrief(false).then((h) => {
+      if (!h) return;
+      setCaption(h);
+      try { localStorage.setItem(key, today); } catch { /* not remembered */ }
+    });
+  }, [loadBrief]);
+  const briefNow = async () => {
+    setBriefBusy(true);
+    const h = await loadBrief(false);
+    setBriefBusy(false);
+    if (!h) return;
+    setCaption(h);
+    void voice.speak(h);
+  };
+
   // Finished build → caption once (not on page load).
   const buildAnnounced = useRef<string | null>(null);
   useEffect(() => {
@@ -554,6 +585,8 @@ export function BrainView({
         {build.status !== "none" && (
           <button onClick={() => setBuildOpen((o) => !o)} className={`${mono} rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/5`}>Build</button>
         )}
+        <button onClick={() => void briefNow()} disabled={briefBusy} title="Hear today's brief"
+          className={`${mono} rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/5 disabled:opacity-50`}>{briefBusy ? "Brief…" : "Brief"}</button>
       </div>
 
       <div className="pointer-events-none absolute top-14 flex w-[460px] max-w-[calc(100vw-24px)] flex-col gap-2 transition-all" style={{ left: collapsed ? 56 : 300 }}>

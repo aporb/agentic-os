@@ -9,6 +9,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import matter from "gray-matter";
 import { getConfig } from "@/lib/config";
+import { getOrCreateToken } from "@/lib/auth";
+import { DailyBrief } from "@/components/home/daily-brief";
 
 export const dynamic = "force-dynamic";
 
@@ -131,6 +133,9 @@ export default async function HomePage() {
       <section className="px-6 py-6">
         <div className="container mx-auto max-w-6xl">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="md:col-span-2 xl:col-span-3">
+              <DailyBrief token={getOrCreateToken()} />
+            </div>
             <div className="md:col-span-2 xl:col-span-2">
               <StandupTile brief={brief} />
             </div>
