@@ -11,6 +11,8 @@ Used by the `memory-core` skill. Standard library only.
   python memory.py remember "<text>" [--title T] [--tag t ...]   save one memory note
   python memory.py import ... --since 2026-11-01   only sessions on or after a date
   python memory.py search <words>               keyword search over the vault (no API key needed)
+  python memory.py sync                         import new Claude Code + Codex chats and re-index; prints only when
+                                                something changed (the scheduled "memory-sync" Hermes cron runs this)
 
 Chats land in <vault>/sources/chats/<tool>/ as one markdown note per session, user and
 assistant turns only (tool calls, system prompts and reasoning are dropped).
@@ -238,7 +240,7 @@ def index() -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["status", "import", "remember", "search"])
+    ap.add_argument("action", choices=["status", "import", "remember", "search", "sync"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--since", help="YYYY-MM-DD")
     ap.add_argument("--title")
@@ -255,6 +257,15 @@ def main() -> int:
             "available": {"claude": len(list((HOME / ".claude" / "projects").glob("*/*.jsonl"))),
                           "codex": len(list((HOME / ".codex" / "sessions").rglob("*.jsonl")))},
         }, indent=2))
+        return 0
+
+    if a.action == "sync":  # scheduled job: import new Claude Code + Codex chats, re-index, quiet when nothing changed
+        res = [run_import(t, None, a.since) for t in ("claude", "codex")]
+        changed = sum(r["new"] + r["updated"] for r in res)
+        if changed:
+            index()
+            parts = [f"{r['new']} new, {r['updated']} updated from {r['tool'].title()}" for r in res if r["new"] or r["updated"]]
+            print(f"Memory sync: {'; '.join(parts)}.")
         return 0
 
     if a.action == "search":
