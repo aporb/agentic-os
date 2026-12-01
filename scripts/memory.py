@@ -11,6 +11,8 @@ Used by the `memory-core` skill. Standard library only.
   python memory.py remember "<text>" [--title T] [--tag t ...]   save one memory note
   python memory.py import ... --since 2026-11-01   only sessions on or after a date
   python memory.py search <words>               keyword search over the vault (no API key needed)
+  python memory.py recent                       latest memories and chats, profile and sync state (JSON, for the Console)
+  python memory.py forget <vault path>          delete one saved memory (wiki/memories/ only)
   python memory.py sync                         import new Claude Code + Codex chats and re-index; prints only when
                                                 something changed (the scheduled "memory-sync" Hermes cron runs this)
 
@@ -198,7 +200,10 @@ def remember(text: str, title: str | None, tags: list[str]) -> Path:
     d = v / "wiki" / "memories"
     d.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now().astimezone()
-    title = title or (re.sub(r"\s+", " ", text)[:60].rstrip() or "Memory")
+    if not title:
+        flat = re.sub(r"\s+", " ", text).strip()
+        title = flat if len(flat) <= 70 else flat[:70].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+        title = title or "Memory"
     path = d / f"{now:%Y-%m-%d}-{slug(title, 50)}.md"
     i = 2
     while path.exists():
@@ -223,6 +228,62 @@ def search(q: str, n: int = 8) -> list[dict]:
     return [{"path": r[0], "title": r[1], "snippet": r[2]} for r in rows]
 
 
+SYNC_STATE = HOME / ".hermes" / "agentic-os" / "memory-sync.json"
+FM = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.S)
+
+
+def note_meta(path: Path, root: Path) -> dict:
+    """Title, date and a short preview from a vault note (frontmatter + first body text)."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {}
+    meta, body = {}, text
+    m = FM.match(text)
+    if m:
+        body = text[m.end():]
+        for line in m.group(1).splitlines():
+            k, _, v = line.partition(":")
+            v = v.strip()
+            if v.startswith('"'):
+                try:
+                    v = json.loads(v)
+                except ValueError:
+                    v = v.strip('"')
+            meta[k.strip()] = v
+    preview = re.sub(r"\s+", " ", re.sub(r"^#.*$|\*\*(You|Claude|Codex|Chatgpt):\*\*", "", body, flags=re.M)).strip()
+    return {"path": path.relative_to(root).as_posix(), "title": meta.get("title") or path.stem, "date": meta.get("date", ""),
+            "source": meta.get("source", ""), "turns": meta.get("turns", ""), "tags": meta.get("tags", ""),
+            "preview": preview[:220], "mtime": path.stat().st_mtime}
+
+
+def recent(n: int = 40) -> dict:
+    v = vault()
+    mem = sorted((v / "wiki" / "memories").glob("*.md"), key=lambda f: f.stat().st_mtime, reverse=True) \
+        if (v / "wiki" / "memories").exists() else []
+    chats = sorted((v / "sources" / "chats").glob("*/*.md"), key=lambda f: (f.name[:10], f.stat().st_mtime), reverse=True)
+    profile = {k: (v / "wiki" / "profile" / f"{k}.md").exists() for k in ("business", "life")}
+    try:
+        sync = json.loads(SYNC_STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sync = {}
+    return {"vault": str(v), "memories": [note_meta(f, v) for f in mem[:n]], "memory_count": len(mem),
+            "chats": [note_meta(f, v) for f in chats[:n]], "chat_counts": {t.name: len(list(t.glob("*.md")))
+                                                                          for t in (v / "sources" / "chats").glob("*") if t.is_dir()},
+            "profile": profile, "sync": sync, "indexed": (v / "vault.db").exists()}
+
+
+def forget(rel: str) -> Path:
+    """Delete one saved memory. Only notes under wiki/memories/ can be forgotten this way."""
+    v = vault()
+    root = (v / "wiki" / "memories").resolve()
+    target = (v / rel).resolve()
+    if target.parent != root or target.suffix != ".md" or not target.exists():
+        raise SystemExit(f"Not a saved memory: {rel}")
+    target.unlink()
+    return target
+
+
 def index_python() -> str:
     """index_vault.py needs PyYAML; Hermes' own Python has it."""
     venv = Path(os.environ.get("LOCALAPPDATA", "")) / "hermes" / "hermes-agent" / "venv"
@@ -240,7 +301,7 @@ def index() -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["status", "import", "remember", "search", "sync"])
+    ap.add_argument("action", choices=["status", "import", "remember", "search", "sync", "recent", "forget"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--since", help="YYYY-MM-DD")
     ap.add_argument("--title")
@@ -262,10 +323,34 @@ def main() -> int:
     if a.action == "sync":  # scheduled job: import new Claude Code + Codex chats, re-index, quiet when nothing changed
         res = [run_import(t, None, a.since) for t in ("claude", "codex")]
         changed = sum(r["new"] + r["updated"] for r in res)
+        summary = ""
         if changed:
             index()
             parts = [f"{r['new']} new, {r['updated']} updated from {r['tool'].title()}" for r in res if r["new"] or r["updated"]]
-            print(f"Memory sync: {'; '.join(parts)}.")
+            summary = f"Memory sync: {'; '.join(parts)}."
+            print(summary)
+        now = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+        try:
+            prev = json.loads(SYNC_STATE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            prev = {}
+        SYNC_STATE.parent.mkdir(parents=True, exist_ok=True)
+        SYNC_STATE.write_text(json.dumps({"last_run": now, "last_change": now if changed else prev.get("last_change"),
+                                          "last_summary": summary or prev.get("last_summary", "")}), encoding="utf-8")
+        return 0
+
+    if a.action == "recent":
+        print(json.dumps(recent(), ensure_ascii=False))
+        return 0
+
+    if a.action == "forget":
+        if not a.args:
+            print("Say which memory to forget (its vault path).", file=sys.stderr)
+            return 2
+        gone = forget(a.args[0])
+        if a.index:
+            index()
+        print(json.dumps({"forgot": gone.name}))
         return 0
 
     if a.action == "search":

@@ -30,7 +30,7 @@ The context that makes the assistant useful is scattered: decisions made in Clau
 
 ## What you'll get
 
-Imported chats become searchable notes in the vault, one per session. A saved memory is a short note you can ask about later ("what's my favourite colour?").
+Imported chats become searchable notes in the vault, one per session. A saved memory is a short note you can ask about later ("what's my favourite colour?"). The Console's **Memory** page shows all of it, with a box to save memories and a way to forget them.
 
 ## Steps
 
