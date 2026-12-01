@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Crosshair, ExternalLink, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, ExternalLink, Square, Volume2, VolumeX, X } from "lucide-react";
 import type { Brain, BrainNode, BrainType } from "@/lib/brain";
+import { speakableFromHtml, useVoice } from "@/components/voice/use-voice";
 
 // 3d-force-graph's chainable instance is loosely typed; keep it local.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -58,6 +59,7 @@ export function BrainView({
   const [report, setReport] = useState<{ slug: string; html: string } | null>(null);
   const [caption, setCaption] = useState("");
   const [ready, setReady] = useState(false);
+  const voice = useVoice(token);
 
   const auth = useMemo(() => ({ authorization: `Bearer ${token}` }), [token]);
   const colorOf = useMemo(() => new Map(types.map((t) => [t.type, t.color])), [types]);
@@ -242,12 +244,16 @@ export function BrainView({
   useEffect(() => {
     if (td.status === "done" && td.started && announced.current !== td.started) {
       if (announced.current !== null) {
-        setCaption(`${td.target} is taken apart. ${td.stack?.slice(0, 4).join(", ") || "No known libraries"}; ${td.stats?.files ?? "?"} files, ${td.stats?.total ?? "?"}. The full teardown is in your vault.`);
+        const line = `${td.target} is taken apart. ${td.stack?.slice(0, 4).join(", ") || "No known libraries"}; ${td.stats?.files ?? "?"} files, ${td.stats?.total ?? "?"}. The full teardown is in your vault.`;
+        setCaption(line);
+        if (voice.enabled) void voice.speak(line.replace(/(\d+(?:\.\d+)?) MB/g, "$1 megabytes").replace(/(\d+) KB/g, "$1 kilobytes"));
       }
       announced.current = td.started;
     } else if (td.status === "running" && announced.current === null) {
       announced.current = "";
     }
+    // Speak only on the transition to done; voice state changes must not re-announce.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [td]);
 
   const runSearch = (e: React.FormEvent) => {
@@ -262,7 +268,7 @@ export function BrainView({
 
   const sel = selected ? byId.get(selected) : undefined;
   const linked = sel ? [...(neighbors.get(sel.id) ?? [])].map((id) => byId.get(id)!).filter(Boolean).slice(0, 40) : [];
-  const ringState = td.status === "running" ? "WORKING" : caption ? "REPORTING" : "IDLE";
+  const ringState = voice.speaking ? "SPEAKING" : td.status === "running" ? "WORKING" : caption ? "REPORTING" : "IDLE";
   const modelLabel = (brain.model ?? "no model").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
 
   const panel = "rounded-lg border border-white/[0.06] bg-[#0b0f14]/85 backdrop-blur-md";
@@ -481,7 +487,13 @@ export function BrainView({
         <div className="flex gap-1.5">
           <span className={`${mono} rounded-full border px-2 py-0.5 text-[9px] font-bold`} style={{ borderColor: accent, color: accent }}>● {ringState}</span>
           <span className={`${mono} rounded-full border border-white/15 px-2 py-0.5 text-[9px] text-white/60`}>● {modelLabel}</span>
+          <button onClick={voice.toggle} title={voice.enabled ? `Mute ${brain.agent}` : `Let ${brain.agent} speak`}
+            className={`${mono} inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px]`}
+            style={voice.enabled ? { borderColor: accent, color: accent } : { borderColor: "rgba(255,255,255,0.15)", color: "rgba(255,255,255,0.4)" }}>
+            {voice.enabled ? <Volume2 className="h-2.5 w-2.5" /> : <VolumeX className="h-2.5 w-2.5" />}VOICE
+          </button>
         </div>
+        {voice.error && <div className={`${mono} max-w-[180px] text-center text-[9px] text-red-300/70`}>voice: {voice.error}</div>}
         <div className="flex gap-1">
           {(["RING", "CUBE", "FACE"] as const).map((m) => (
             <button key={m} onClick={() => setRingMode(m)} className={`${mono} rounded-full px-2 py-0.5 text-[8px]`}
@@ -497,7 +509,7 @@ export function BrainView({
         {caption ? (
           <div className={`${panel} relative w-full px-4 py-2.5 text-[13px] leading-snug text-white/85`} role="status">
             {caption}
-            <button onClick={() => setCaption("")} className="absolute right-1.5 top-1.5 text-white/30 hover:text-white/70" aria-label="Dismiss"><X className="h-3 w-3" /></button>
+            <button onClick={() => { setCaption(""); voice.stop(); }} className="absolute right-1.5 top-1.5 text-white/30 hover:text-white/70" aria-label="Dismiss"><X className="h-3 w-3" /></button>
           </div>
         ) : (
           <div className={`${mono} rounded-full border border-white/[0.06] bg-[#0b0f14]/70 px-3 py-1 text-[10px] text-white/35`}>
@@ -515,6 +527,10 @@ export function BrainView({
                 <span style={{ color: accent }} className="font-bold tracking-[0.15em]">TEARDOWN</span> {td.target}
               </div>
               <div className="flex gap-1.5">
+                <button onClick={() => (voice.speaking ? voice.stop() : void voice.speak(speakableFromHtml(report.html)))}
+                  className={`${mono} inline-flex items-center gap-1 rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/70`}>
+                  {voice.speaking ? <Square className="h-2.5 w-2.5" /> : <Volume2 className="h-2.5 w-2.5" />}{voice.speaking ? "Stop" : "Read aloud"}
+                </button>
                 <Link href={`/teardowns/${report.slug}`} className={`${mono} rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/70`}>Open full page</Link>
                 <button onClick={() => setReport(null)} className={`${mono} rounded border border-white/10 px-2 py-0.5 text-[10px] text-white/70`}>Close</button>
               </div>

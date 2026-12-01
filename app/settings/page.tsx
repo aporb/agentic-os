@@ -3,6 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { getConfig } from "@/lib/config";
 import { checkForUpdate } from "@/lib/updater";
 import { searchToolsAvailable } from "@/lib/search";
+import { getOrCreateToken } from "@/lib/auth";
+import { voiceStatus } from "@/lib/voice";
+import { SpeakButton } from "@/components/voice/speak-button";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +13,7 @@ export default async function SettingsPage() {
   const cfg = getConfig();
   const update = await checkForUpdate();
   const tools = searchToolsAvailable();
+  const voice = voiceStatus();
 
   return (
     <div className="container mx-auto max-w-4xl px-4 py-6">
@@ -68,6 +72,26 @@ export default async function SettingsPage() {
                 for fastest, no-API-key search.
               </p>
             )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">Voice</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <Row k="Hermes profile" v={voice.profile} />
+            <Row k="Engine" v={voice.provider ?? "not set"} />
+            <Row k="Voice" v={voice.voice ?? "provider default"} />
+            <Row k="Spoken replies" v={voice.auto ? "on" : "off"} />
+            {voice.available ? (
+              <SpeakButton token={getOrCreateToken()} text={`This is ${cfg.agent_name}. Your second brain is online.`} label="Test voice" />
+            ) : (
+              <p className="text-xs text-muted-foreground">No voice configured for this profile.</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Change it in Hermes: <code>hermes -p {voice.profile} config set tts.{voice.provider ?? "piper"}.voice &lt;name&gt;</code>
+            </p>
           </CardContent>
         </Card>
 

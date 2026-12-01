@@ -21,9 +21,11 @@ export type ProfileInfo = {
   model: string | null;
   provider: string | null;
   mcp: McpServer[];
+  /** Spoken replies: Hermes `tts.provider`, that provider's voice, and `voice.auto_tts`. */
+  tts: { provider: string | null; voice: string | null; auto: boolean };
 };
 
-function hermesRoot(): string {
+export function hermesRoot(): string {
   if (process.env.HERMES_HOME) return process.env.HERMES_HOME;
   const local = process.env.LOCALAPPDATA;
   if (local && existsSync(join(local, "hermes"))) return join(local, "hermes");
@@ -61,7 +63,15 @@ export function profileInfo(): ProfileInfo {
     transport: s.url ? "http" : "stdio",
     enabled: s.enabled !== false,
   }));
+  const tts = (cfg.tts ?? {}) as Record<string, unknown>;
+  const provider = typeof tts.provider === "string" ? tts.provider : null;
+  const section = (provider ? tts[provider] : null) as { voice?: string } | null;
   return {
+    tts: {
+      provider,
+      voice: section?.voice ?? null,
+      auto: ((cfg.voice ?? {}) as { auto_tts?: boolean }).auto_tts === true,
+    },
     profile: profileName(),
     home,
     model: model.default ?? null,
