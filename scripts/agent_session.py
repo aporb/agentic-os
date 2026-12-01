@@ -10,11 +10,18 @@ event stream is <id>.log next to it. Standard library only.
   python agent_session.py list [--json]
   python agent_session.py status <id>
   python agent_session.py stop <id>
+  python agent_session.py diff <id>                      the session's changes, per file (JSON)
+  python agent_session.py commit <id> --message "<msg>"  commit only that session's files
+  python agent_session.py discard <id>                   put those files back the way they were before it
   python agent_session.py agents            which agents are installed and signed in
 
 The agent may edit files in the folder and run commands its own sandbox allows (Codex:
 workspace-write; Claude Code: edits accepted, a few read-only and test commands allowed).
 It is told not to commit, push or deploy: changes stay uncommitted for review.
+
+Files that already had uncommitted edits when a session started are copied to
+sessions/<id>.baseline/ first, so `discard` restores your own edits rather than wiping
+them back to the last commit.
 """
 from __future__ import annotations
 
@@ -215,7 +222,9 @@ def run(sid: str) -> int:
         save(s)
         return 1
     before = dirty_files(s["dir"])
-    s.update(status="running", runner_pid=os.getpid(), git=bool(git(s["dir"], "rev-parse", "--is-inside-work-tree")))
+    snapshot(sid, s["dir"], before)
+    s.update(status="running", runner_pid=os.getpid(), git=bool(git(s["dir"], "rev-parse", "--is-inside-work-tree")),
+             preexisting=sorted(before))
     save(s)
     log = path(sid, "log").open("w", encoding="utf-8")
     proc = subprocess.Popen(command(s["agent"], binary, s["task"] + RULES, s["dir"]), cwd=s["dir"], stdin=subprocess.DEVNULL,
@@ -250,7 +259,7 @@ def run(sid: str) -> int:
     changed = sorted({f for f in after if before.get(f) != after[f]} | {f for f in before if f not in after})
     stopped = load(sid).get("status") in ("stopping", "stopped")
     s.update(ended=now(), exit_code=code, summary=short(s.get("last_message", ""), 900),
-             changes={"files": changed[:200], "count": len(changed),
+             changes={"files": changed[:200], "count": len(changed), "preexisting": sorted(f for f in changed if f in before),
                       "stat": git(s["dir"], "diff", "--shortstat").strip() if s.get("git") else ""})
     s["status"] = "stopped" if stopped else "failed" if (code != 0 or s.get("error")) else "done"
     if s["status"] == "failed" and not s.get("error"):
@@ -260,6 +269,109 @@ def run(sid: str) -> int:
                       f"\"{binary}\" once, then type /login.")
     save(s)
     return 0
+
+
+# -- review: diff, commit, discard ------------------------------------------------------------
+
+SNAP_MAX = 5 * 1024 * 1024
+
+
+def baseline_dir(sid: str) -> Path:
+    return DIR / f"{sid}.baseline"
+
+
+def snapshot(sid: str, cwd: str, dirty: dict[str, str]) -> None:
+    """Copy files that already had uncommitted edits, so discard can restore them exactly."""
+    for rel, st in dirty.items():
+        src = Path(cwd) / rel
+        if st.endswith(":gone") or not src.is_file() or src.stat().st_size > SNAP_MAX:
+            continue
+        dst = baseline_dir(sid) / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(src.read_bytes())
+
+
+def reviewable(s: dict) -> list[str]:
+    if s.get("status") in ("running", "starting", "stopping"):
+        raise SystemExit("The session is still running.")
+    if not s.get("git"):
+        raise SystemExit("That folder isn't a git repository, so there's nothing to review here.")
+    if (s.get("review") or {}).get("action"):
+        raise SystemExit(f"Already {s['review']['action']}.")
+    files = (s.get("changes") or {}).get("files") or []
+    if not files:
+        raise SystemExit("The session didn't change any files.")
+    root = Path(s["dir"]).resolve()
+    for f in files:  # paths come from git status; refuse anything that escapes the folder
+        if root not in (root / f).resolve().parents and (root / f).resolve() != root:
+            raise SystemExit(f"Refusing a path outside the folder: {f}")
+    return files
+
+
+def tracked(cwd: str, rel: str) -> bool:
+    return subprocess.run(["git", "cat-file", "-e", f"HEAD:{rel}"], cwd=cwd, capture_output=True).returncode == 0
+
+
+def diff(sid: str) -> list[dict]:
+    s = load(sid)
+    files = (s.get("changes") or {}).get("files") or []
+    out = []
+    for f in files[:100]:
+        p = Path(s["dir"]) / f
+        if tracked(s["dir"], f):
+            d = git(s["dir"], "diff", "HEAD", "--", f)
+            state = "deleted" if not p.exists() else "modified"
+        else:
+            r = subprocess.run(["git", "diff", "--no-index", "--", os.devnull, f], cwd=s["dir"], capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            d, state = r.stdout, "added"
+        lines = d.splitlines()
+        out.append({"file": f, "state": state, "preexisting": f in ((s.get("changes") or {}).get("preexisting") or []),
+                    "adds": sum(1 for l in lines if l.startswith("+") and not l.startswith("+++")),
+                    "dels": sum(1 for l in lines if l.startswith("-") and not l.startswith("---")),
+                    "diff": d[:200_000], "truncated": len(d) > 200_000})
+    return out
+
+
+def commit(sid: str, message: str) -> dict:
+    s = load(sid)
+    files = reviewable(s)
+    if not message.strip():
+        raise SystemExit("Write a commit message.")
+    add = subprocess.run(["git", "add", "-A", "--", *files], cwd=s["dir"], capture_output=True, text=True)
+    if add.returncode != 0:
+        raise SystemExit(f"git add failed: {add.stderr.strip()[:300]}")
+    r = subprocess.run(["git", "commit", "-m", message.strip(), "--", *files], cwd=s["dir"], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise SystemExit(f"git commit failed: {(r.stderr or r.stdout).strip()[:300]}")
+    sha = git(s["dir"], "rev-parse", "--short", "HEAD").strip()
+    s["review"] = {"action": "committed", "sha": sha, "at": now(), "message": message.strip()[:2000]}
+    save(s)
+    return {"id": sid, "committed": sha, "files": len(files)}
+
+
+def discard(sid: str) -> dict:
+    s = load(sid)
+    files = reviewable(s)
+    restored, reverted, removed = 0, 0, 0
+    for f in files:
+        target = Path(s["dir"]) / f
+        snap = baseline_dir(sid) / f
+        if snap.is_file():  # had your own edits before the session: put those back
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(snap.read_bytes())
+            restored += 1
+        elif tracked(s["dir"], f):  # clean before the session: back to the last commit
+            subprocess.run(["git", "checkout", "HEAD", "--", f], cwd=s["dir"], capture_output=True)
+            subprocess.run(["git", "reset", "-q", "--", f], cwd=s["dir"], capture_output=True)
+            reverted += 1
+        elif f not in (s.get("preexisting") or []) and target.is_file():  # created by the session
+            target.unlink()
+            removed += 1
+    s["review"] = {"action": "discarded", "at": now(), "restored": restored, "reverted": reverted, "removed": removed}
+    save(s)
+    return {"id": sid, "discarded": len(files), "restored": restored, "reverted": reverted, "removed": removed}
 
 
 # -- commands ----------------------------------------------------------------------------
@@ -298,12 +410,13 @@ def sessions() -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("action", choices=["start", "list", "status", "stop", "agents", "_run"])
+    ap.add_argument("action", choices=["start", "list", "status", "stop", "agents", "_run", "diff", "commit", "discard"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--agent", choices=list(BINS), default="codex")
     ap.add_argument("--dir", default=".")
     ap.add_argument("--title")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--message", "-m", default="")
     a = ap.parse_args()
 
     if a.action == "_run":
@@ -333,6 +446,15 @@ def main() -> int:
         print("Give a session id.", file=sys.stderr)
         return 2
     sid = a.args[0]
+    if a.action == "diff":
+        print(json.dumps(diff(sid), ensure_ascii=False))
+        return 0
+    if a.action == "commit":
+        print(json.dumps(commit(sid, a.message)))
+        return 0
+    if a.action == "discard":
+        print(json.dumps(discard(sid)))
+        return 0
     if a.action == "status":
         sessions()  # marks dead runners
         print(json.dumps(load(sid), ensure_ascii=False, indent=2))

@@ -11,6 +11,9 @@ import { validateToken } from "@/lib/auth";
  *   GET  /api/sessions?id=…         one session with all its steps
  *   POST /api/sessions              { agent, dir, task, title? }  start one
  *   POST /api/sessions?stop=…       stop a running one
+ *   GET  /api/sessions?id=…&diff=1  the session's changes, per file
+ *   POST /api/sessions?commit=…     { message }  commit only that session's files
+ *   POST /api/sessions?discard=…    put those files back the way they were before it
  */
 const DIR = join(homedir(), ".hermes", "agentic-os", "sessions");
 const SCRIPT = join(process.cwd(), "scripts", "agent_session.py");
@@ -36,6 +39,13 @@ export async function GET(req: NextRequest) {
   const id = req.nextUrl.searchParams.get("id");
   if (id) {
     if (!ID.test(id)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+    if (req.nextUrl.searchParams.get("diff")) {
+      try {
+        return NextResponse.json({ files: JSON.parse(await run(["diff", id], 60_000)) });
+      } catch (e) {
+        return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+      }
+    }
     const s = read(id);
     return s ? NextResponse.json(s) : NextResponse.json({ error: "not found" }, { status: 404 });
   }
@@ -57,11 +67,24 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!validateToken(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const stop = req.nextUrl.searchParams.get("stop");
+  const sp = req.nextUrl.searchParams;
+  const stop = sp.get("stop");
+  const commit = sp.get("commit");
+  const discard = sp.get("discard");
   try {
     if (stop) {
       if (!ID.test(stop)) return NextResponse.json({ error: "bad id" }, { status: 400 });
       return NextResponse.json(JSON.parse(await run(["stop", stop], 40_000)));
+    }
+    if (commit) {
+      if (!ID.test(commit)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+      const { message } = (await req.json().catch(() => ({}))) as { message?: string };
+      if (!message?.trim()) return NextResponse.json({ error: "Write a commit message." }, { status: 400 });
+      return NextResponse.json(JSON.parse(await run(["commit", commit, "--message", message.trim().slice(0, 5000)], 60_000)));
+    }
+    if (discard) {
+      if (!ID.test(discard)) return NextResponse.json({ error: "bad id" }, { status: 400 });
+      return NextResponse.json(JSON.parse(await run(["discard", discard], 60_000)));
     }
     const { agent, dir, task, title } = (await req.json().catch(() => ({}))) as { agent?: string; dir?: string; task?: string; title?: string };
     if (agent !== "codex" && agent !== "claude") return NextResponse.json({ error: "Pick Codex or Claude Code." }, { status: 400 });

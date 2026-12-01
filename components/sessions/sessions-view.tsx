@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FileCode2, Loader2, Play, Square } from "lucide-react";
 import type { Session } from "@/components/brain/session-cards";
 import { minutes } from "@/components/brain/session-cards";
+import { SessionReview, type Reviewable } from "@/components/sessions/session-review";
 
 const card = "rounded-lg border border-[hsl(var(--border-default))] bg-[hsl(var(--bg-surface,var(--background)))]";
 const dim = "text-[hsl(var(--fg-dim))]";
@@ -163,12 +164,9 @@ export function SessionsView({ token, defaultDir, initialId }: { token: string; 
               )}
 
               {detail.changes && detail.changes.count > 0 && (
-                <div className="mt-3">
-                  <p className="mb-1 flex items-center gap-1.5 text-xs font-medium"><FileCode2 className="h-3.5 w-3.5" /> {detail.changes.count} file{detail.changes.count === 1 ? "" : "s"} changed {detail.changes.stat && <span className={dim}>· {detail.changes.stat}</span>}</p>
-                  <ul className={`font-mono text-[11px] ${dim}`}>{detail.changes.files.slice(0, 40).map((f) => <li key={f}>{f}</li>)}</ul>
-                  <p className={`mt-1 text-[11px] ${dim}`}>Review with <code>git diff</code> in that folder before committing.</p>
-                </div>
+                <p className="mt-3 flex items-center gap-1.5 text-xs font-medium"><FileCode2 className="h-3.5 w-3.5" /> {detail.changes.count} file{detail.changes.count === 1 ? "" : "s"} changed</p>
               )}
+              {!live(detail) && <SessionReview key={detail.id} session={detail as Reviewable} headers={headers} onDone={() => void load()} />}
 
               <h3 className="mb-1.5 mt-4 text-xs font-semibold uppercase tracking-wider text-[hsl(var(--fg-dim))]">Steps</h3>
               <ol className="space-y-1">
