@@ -295,6 +295,22 @@ export function BrainView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [td]);
 
+  // ---------- active voice (voice-switch skill changes it in Hermes) ----------
+  const [voiceInfo, setVoiceInfo] = useState<{ provider?: string | null; name?: string | null; local?: boolean } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const r = await fetch("/api/voice", { headers: auth }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (!stop && r) setVoiceInfo(r);
+    };
+    void tick();
+    const id = setInterval(() => void tick(), 5000);
+    return () => { stop = true; clearInterval(id); };
+  }, [auth]);
+  const voiceLabel = voiceInfo?.provider
+    ? `${voiceInfo.local ? "LOCAL" : "CLOUD"} VOICE · ${(voiceInfo.name || voiceInfo.provider).replace(/^en_[A-Z]{2}-|-(low|medium|high)$/g, "").toUpperCase()}`
+    : null;
+
   // ---------- build polling (rebuild-from-teardown → scripts/build-status.mjs) ----------
   const [build, setBuild] = useState<Build>({ status: "none" });
   const [buildOpen, setBuildOpen] = useState(false);
@@ -381,7 +397,15 @@ export function BrainView({
   const ringState = voice.speaking ? "SPEAKING"
     : liveState !== "idle" ? liveState.toUpperCase()
     : td.status === "running" ? "WORKING" : build.status === "running" ? "BUILDING" : caption ? "REPORTING" : "IDLE";
-  const modelLabel = (live.model ?? brain.model ?? "no model").replace(/^[a-z-]+\//, "").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
+  const rawModel = live.model ?? brain.model ?? "no model";
+  // Ollama tags look like "qwen3.5:9b-64k" or "huihui_ai/qwen3.5-abliterated:9b-64k"; cloud ids don't carry a ":size".
+  const localBrain = /^[\w./-]+:[\w.]+(-64k)?$/i.test(rawModel);
+  const uncensored = /abliterat|uncensor/i.test(rawModel);
+  const modelLabel = localBrain
+    ? `${rawModel.replace(/-64k$/i, "").replace(/^[\w-]+\//, "").replace(/-abliterated/i, "").replace(":", " ").toUpperCase()} · LOCAL${uncensored ? " · UNCENSORED" : ""}`
+    : /^abliterated-model/i.test(rawModel)
+      ? `${{ "abliterated-model-large-flash": "DEEPSEEK V4.1 FLASH", "abliterated-model-large-v2": "GLM-5.3" }[rawModel.toLowerCase()] ?? "ABLITERATED"} · UNCENSORED`
+      : rawModel.replace(/^[a-z-]+\//, "").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
 
   const panel = "rounded-lg border border-white/[0.06] bg-[#0b0f14]/85 backdrop-blur-md";
   const label = `${mono} text-[10px] uppercase tracking-[0.18em] text-white/35`;
@@ -660,6 +684,7 @@ export function BrainView({
             {voice.enabled ? <Volume2 className="h-2.5 w-2.5" /> : <VolumeX className="h-2.5 w-2.5" />}VOICE
           </button>
         </div>
+        {voiceLabel && <div className={`${mono} max-w-[220px] truncate text-center text-[9px] text-white/40`} title="Change it by voice: “switch to your local voice”">♪ {voiceLabel}</div>}
         {voice.error && <div className={`${mono} max-w-[180px] text-center text-[9px] text-red-300/70`}>voice: {voice.error}</div>}
         <div className="flex gap-1">
           {(["RING", "CUBE", "FACE"] as const).map((m) => (

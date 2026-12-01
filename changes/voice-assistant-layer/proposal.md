@@ -121,4 +121,17 @@ From the REA video ("I Gave My AI Assistant the Power to Reverse Engineer ANYTHI
 | Brain HUD build card: last log lines, SCAFFOLD / CODE / TEST / LAUNCH phases, Open app, BUILDING ring state, spoken caption when done | `components/brain/brain-view.tsx` |
 | Skill reports each phase and opens the finished build in its own window | `hermes/skills/cto/rebuild-from-teardown.md` (v1.1.0) |
 
+## Follow-up: local brain and local voices (shipped)
+
+From "I Stopped Paying for AI APIs… and Built This Jarvis Instead" (https://www.youtube.com/watch?v=BgpRjk4Yoqk). Second-brain lookup, calendar tools and REA teardowns already existed. New:
+
+| Piece | Files |
+|------|-------|
+| Local brain: switch to a pulled Ollama model by name and back to the exact cloud model; creates a 64k-context variant Hermes needs for tools | `scripts/brain_switch.py`, `hermes/skills/caio/brain-switch.md` (v1.1.0) |
+| Voice switching across Voice Studio clones (local), Piper (local) and ElevenLabs (cloud), with "switch back" | `scripts/voice_switch.py`, new skill `hermes/skills/caio/voice-switch.md` |
+| Voice Studio as a Hermes command TTS provider (its ElevenLabs-compatible API on 127.0.0.1:3900) | `scripts/voicestudio_tts.py` |
+| HUD: active voice chip (LOCAL / CLOUD VOICE · name), model chip marks local models | `components/brain/brain-view.tsx`, `lib/voice.ts` |
+
+Installs left to the user: Ollama plus a tool-capable model (`ollama pull qwen3.5:9b`, ~7.6 GB), Voice Studio (AGPL app; default voice weights CC-BY-NC).
+
 Still not built: in-Console microphone or hands-free toggle (that would be a chat surface). Hands-free stays in Hermes voice mode with the wake phrase.

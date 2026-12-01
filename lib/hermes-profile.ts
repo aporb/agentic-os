@@ -26,7 +26,11 @@ export type ProfileInfo = {
 };
 
 export function hermesRoot(): string {
-  if (process.env.HERMES_HOME) return process.env.HERMES_HOME;
+  if (process.env.HERMES_HOME) {
+    // A profile's HERMES_HOME (<root>/profiles/<name>) is not the install root.
+    const m = process.env.HERMES_HOME.replace(/[\\/]+$/, "").match(/^(.*)[\\/]profiles[\\/][^\\/]+$/);
+    return m ? m[1] : process.env.HERMES_HOME;
+  }
   const local = process.env.LOCALAPPDATA;
   if (local && existsSync(join(local, "hermes"))) return join(local, "hermes");
   return join(homedir(), ".hermes");

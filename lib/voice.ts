@@ -8,6 +8,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { extname, join } from "node:path";
 import { hermesHome, hermesRoot, profileInfo } from "./hermes-profile";
 
@@ -29,9 +30,30 @@ function hermesPython(): { python: string; cwd: string } | null {
   return null;
 }
 
+/** Last switch recorded by scripts/voice_switch.py (the `voice-switch` skill). */
+function switchState(): { engine?: string; id?: string; name?: string; local?: boolean } {
+  try {
+    return JSON.parse(readFileSync(join(homedir(), ".hermes", "agentic-os", "voice.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+const LOCAL_ENGINES = new Set(["piper", "voicestudio", "neutts", "kittentts"]);
+
 export function voiceStatus() {
   const { profile, tts } = profileInfo();
-  return { profile, ...tts, available: hermesPython() !== null && tts.provider !== null };
+  const s = switchState();
+  const same = !!tts.provider && s.engine === tts.provider;
+  return {
+    profile,
+    ...tts,
+    // Providers keep the voice under different keys (piper: voice, elevenlabs: voice_id, command: providers.<name>.voice).
+    voice: tts.voice ?? (same ? s.id ?? null : null),
+    name: same ? s.name ?? null : tts.voice,
+    local: tts.provider ? LOCAL_ENGINES.has(tts.provider) : false,
+    available: hermesPython() !== null && tts.provider !== null,
+  };
 }
 
 const MIME: Record<string, string> = { ".mp3": "audio/mpeg", ".wav": "audio/wav", ".ogg": "audio/ogg", ".opus": "audio/ogg" };
@@ -44,7 +66,7 @@ export async function speak(text: string): Promise<{ audio: Buffer; type: string
   const py = hermesPython();
   if (!py) throw new Error("Hermes Python runtime not found");
 
-  const key = createHash("sha1").update(`${hermesHome()}|${voiceStatus().voice}|${clean}`).digest("hex");
+  const key = createHash("sha1").update(`${hermesHome()}|${voiceStatus().provider}|${voiceStatus().voice}|${clean}`).digest("hex");
   const hit = cache.get(key);
   if (hit) return hit;
 
