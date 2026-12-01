@@ -1,0 +1,105 @@
+/**
+ * Read-only view of the Hermes profile the Console reports on: its folder,
+ * active model, MCP servers and installed skills.
+ *
+ * Profile resolution: HERMES_PROFILE env → `hermes_profile` in config.json →
+ * the default profile. HERMES_HOME (or %LOCALAPPDATA%\hermes / ~/.hermes) is
+ * the root; named profiles live under <root>/profiles/<name>.
+ */
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import matter from "gray-matter";
+import { getConfig } from "./config";
+
+export type McpServer = { name: string; transport: string; enabled: boolean };
+export type ProfileSkill = { name: string; suite: string; description: string; path: string };
+export type ProfileInfo = {
+  profile: string;
+  home: string;
+  model: string | null;
+  provider: string | null;
+  mcp: McpServer[];
+};
+
+function hermesRoot(): string {
+  if (process.env.HERMES_HOME) return process.env.HERMES_HOME;
+  const local = process.env.LOCALAPPDATA;
+  if (local && existsSync(join(local, "hermes"))) return join(local, "hermes");
+  return join(homedir(), ".hermes");
+}
+
+export function profileName(): string {
+  return process.env.HERMES_PROFILE || getConfig().hermes_profile || "default";
+}
+
+export function hermesHome(): string {
+  const root = hermesRoot();
+  const name = profileName();
+  if (name === "default") return root;
+  const p = join(root, "profiles", name);
+  return existsSync(p) ? p : root;
+}
+
+function readYaml(path: string): Record<string, unknown> {
+  try {
+    // gray-matter already ships a YAML parser; wrap the file as front matter.
+    return matter(`---\n${readFileSync(path, "utf8")}\n---\n`).data as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+export function profileInfo(): ProfileInfo {
+  const home = hermesHome();
+  const cfg = readYaml(join(home, "config.yaml"));
+  const model = (cfg.model ?? {}) as { default?: string; provider?: string };
+  const servers = (cfg.mcp_servers ?? {}) as Record<string, { command?: string; url?: string; enabled?: boolean }>;
+  const mcp = Object.entries(servers).map(([name, s]) => ({
+    name,
+    transport: s.url ? "http" : "stdio",
+    enabled: s.enabled !== false,
+  }));
+  return {
+    profile: profileName(),
+    home,
+    model: model.default ?? null,
+    provider: model.provider ?? null,
+    mcp,
+  };
+}
+
+function field(raw: string, key: string): string {
+  const m = raw.match(new RegExp(`^${key}:\\s*["']?(.+?)["']?\\s*$`, "m"));
+  return m ? m[1] : "";
+}
+
+/** Walk <home>/skills/<category>/<skill>/SKILL.md (and flat <pack>/<name>.md). */
+export function profileSkills(): ProfileSkill[] {
+  const out: ProfileSkill[] = [];
+  const root = join(hermesHome(), "skills");
+  if (!existsSync(root)) return out;
+  const skip = new Set(["references", "scripts", "templates", "assets", "node_modules"]);
+  const walk = (dir: string, suite: string, depth: number) => {
+    if (depth > 4) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        const skillMd = join(p, "SKILL.md");
+        if (existsSync(skillMd)) {
+          const raw = readFileSync(skillMd, "utf8").slice(0, 2000);
+          out.push({ name: field(raw, "name") || e.name, suite, description: field(raw, "description"), path: skillMd });
+        } else if (!skip.has(e.name)) {
+          walk(p, depth === 0 ? e.name : suite, depth + 1);
+        }
+      } else if (depth > 0 && e.name.endsWith(".md") && !/^(README|_|DESCRIPTION)/i.test(e.name)) {
+        const raw = readFileSync(p, "utf8").slice(0, 2000);
+        const name = field(raw, "name");
+        if (name) out.push({ name, suite, description: field(raw, "description"), path: p });
+      }
+    }
+  };
+  walk(root, "skills", 0);
+  return out;
+}

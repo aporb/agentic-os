@@ -218,3 +218,16 @@
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { background: hsl(var(--border-strong)); border-radius: 9999px; }
 *::-webkit-scrollbar-thumb:hover { background: hsl(var(--border-strong) / 0.8); }
+
+/* Teardown reports (Brain view reader + /teardowns/[slug]). Dark HUD look; accent via --td-accent. */
+.teardown-report { font-size: 13px; line-height: 1.6; color: rgba(255,255,255,0.78); }
+.teardown-report h1 { display: none; }
+.teardown-report h2 { font-family: var(--font-mono); color: var(--td-accent, #34d399); font-size: 14px; font-weight: 700; margin: 18px 0 6px; }
+.teardown-report p { margin: 6px 0; }
+.teardown-report img { width: 100%; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); margin: 8px 0; }
+.teardown-report blockquote { border-left: 3px solid var(--td-accent, #34d399); background: rgba(255,255,255,0.04); padding: 8px 12px; margin: 10px 0; color: rgba(255,255,255,0.9); }
+.teardown-report code { font-family: var(--font-mono); font-size: 11px; background: rgba(255,255,255,0.07); padding: 1px 4px; border-radius: 3px; overflow-wrap: anywhere; }
+.teardown-report table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; display: block; overflow-x: auto; }
+.teardown-report th, .teardown-report td { border: 1px solid rgba(255,255,255,0.08); padding: 4px 8px; text-align: left; }
+.teardown-report ul { list-style: disc; padding-left: 18px; }
+.teardown-report a { color: var(--td-accent, #34d399); }

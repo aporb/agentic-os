@@ -23,6 +23,10 @@ export type Config = {
   hermes_token: string | null;
   last_check_for_updates: number | null;
   install_id: string;
+  /** Hermes profile the Console reports on (Brain view, Tools). Default: "default". */
+  hermes_profile?: string;
+  /** Node binary that has rea-agents installed globally (teardowns). Default: the Console's own Node. */
+  rea_node?: string;
 };
 
 const DEFAULTS: Omit<Config, "vault_path" | "install_id"> = {
@@ -58,7 +62,9 @@ export function getConfig(): Config {
     host: process.env.AGENTIC_OS_HOST,
     agent_name: process.env.AGENTIC_OS_AGENT_NAME,
     hermes_api_url: process.env.HERMES_API_URL,
-    hermes_token: process.env.HERMES_TOKEN ?? null,
+    hermes_token: process.env.HERMES_TOKEN,
+    hermes_profile: process.env.HERMES_PROFILE,
+    rea_node: process.env.REA_NODE,
   } as Partial<Config>;
 
   const merged: Config = {

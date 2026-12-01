@@ -16,15 +16,21 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Network,
+  Orbit,
+  ScanSearch,
+  Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const items = [
-  { href: "/", label: "Today", icon: LayoutDashboard },
+  { href: "/", label: "Brain", icon: Orbit },
+  { href: "/today", label: "Today", icon: LayoutDashboard },
   { href: "/skills", label: "Skills", icon: Sparkles },
   { href: "/wiki", label: "Wiki", icon: BookOpen },
   { href: "/graph", label: "Graph", icon: Network },
+  { href: "/teardowns", label: "Teardowns", icon: ScanSearch },
+  { href: "/tools", label: "Tools", icon: Wrench },
   { href: "/journal", label: "Journal", icon: CalendarDays },
   { href: "/sources", label: "Sources", icon: Inbox },
   { href: "/automations", label: "Automations", icon: Clock },

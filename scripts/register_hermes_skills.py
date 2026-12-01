@@ -11,7 +11,7 @@ Vault overrides win: <vault>/skills/<pack>/<name>.md replaces the shipped file.
 
 Usage:
   python scripts/register_hermes_skills.py                    # default profile
-  python scripts/register_hermes_skills.py --profile jarvis   # a named profile
+  python scripts/register_hermes_skills.py --profile voice    # a named profile
   python scripts/register_hermes_skills.py --dry-run
 """
 from __future__ import annotations
@@ -44,11 +44,25 @@ def host_path(p: str) -> Path:
 
 
 def vault_path() -> Path | None:
+    p = aos_config().get("vault_path")
+    return host_path(p) if p else None
+
+
+def aos_config() -> dict:
     cfg = Path.home() / ".hermes" / "agentic-os" / "config.json"
     try:
-        return host_path(json.loads(cfg.read_text(encoding="utf-8"))["vault_path"])
-    except (OSError, KeyError, ValueError):
-        return None
+        return json.loads(cfg.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def placeholders() -> dict[str, str]:
+    """Machine-specific values skills reference, e.g. {{AGENTIC_OS_DIR}}/scripts/teardown.mjs."""
+    rea_node = os.environ.get("REA_NODE") or aos_config().get("rea_node") or shutil.which("node") or "node"
+    return {
+        "{{AGENTIC_OS_DIR}}": REPO.as_posix(),
+        "{{REA_NODE}}": str(host_path(rea_node)).replace("\\", "/"),
+    }
 
 
 def frontmatter_name(text: str) -> str | None:
@@ -111,10 +125,14 @@ def main() -> int:
         "Agentic OS C-suite skill packs (CEO, Revenue, Marketing, Product, Engineering, AI Ops, Finance).\n",
         encoding="utf-8",
     )
+    subs = placeholders()
     for name, src in plan.items():
         d = target / name
         d.mkdir()
-        shutil.copyfile(src, d / "SKILL.md")
+        text = src.read_text(encoding="utf-8")
+        for k, v in subs.items():
+            text = text.replace(k, v)
+        (d / "SKILL.md").write_text(text, encoding="utf-8")
     print("done. Start a new Hermes session (or run /skills) to pick them up.")
     return 0
 

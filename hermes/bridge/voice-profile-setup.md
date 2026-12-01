@@ -35,7 +35,7 @@ Once, when the user wants to talk to their agent out loud. Everything here uses 
 1. **Create the profile by cloning the default.** `hermes profile create <profile> --clone --description "Hands-free voice assistant"`. `--clone` copies config, `.env`, SOUL.md and skills (including the agentic-os packs) but leaves messaging bot tokens behind, so the Telegram bot stays on the default profile.
 2. **Write the persona.** Overwrite `<HERMES_HOME>/profiles/<profile>/SOUL.md` with the user's persona: name, tone, humor level, how it addresses the user, and these fixed rules:
    - Speak in short sentences; one or two per turn unless asked for detail.
-   - When answering from the vault, name the note and offer the graph link `http://127.0.0.1:18443/graph?focus=<vault path>`.
+   - When answering from the vault, name the note and offer the graph link `http://127.0.0.1:18443/?focus=<vault path>`.
    - Email is drafts only. Phone calls and anything that spends money need an explicit yes each time.
    Keep the persona in the user's profile only. Never copy it into `hermes/skills/` or UI strings.
 3. **Wake phrase.** Use the open-vocabulary engine so any name works with no training:
