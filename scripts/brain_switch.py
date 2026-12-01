@@ -273,6 +273,14 @@ def main() -> int:
 
     # cloud
     saved = state.get("cloud")
+    looks_local = bool(saved and re.fullmatch(r"[\w./-]+:[\w.-]+", saved.get("default") or ""))  # Ollama tag, e.g. qwen3.5:9b
+    if saved and saved.get("default") and (looks_local or not is_home_cloud({"default": saved["default"],
+                                                                            "provider": saved.get("provider") or "",
+                                                                            "base_url": saved.get("base_url") or ""})):
+        # Something else rewrote the saved state with a local or uncensored model; restoring it would break the brain.
+        print(f"The saved cloud brain looks wrong ({saved['default']}). Not restoring it; use a cloud alias instead "
+              "(hermes config get model_aliases), e.g. switch your brain to opus.", file=sys.stderr)
+        return 9
     if not saved or not saved.get("default"):
         if is_home_cloud(cur):
             print(json.dumps({"active": "cloud", "model": cur["default"], "note": "already on the cloud brain"}))
