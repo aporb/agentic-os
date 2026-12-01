@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Monitor, RotateCw, Smartphone, Tablet } from "lucide-react";
+import { ExternalLink, Monitor, RotateCw, Smartphone, Tablet, X } from "lucide-react";
 
 const DEVICES = {
   desktop: { label: "Desktop", w: 1440, h: 900, Icon: Monitor },
@@ -25,19 +25,24 @@ export function SitePreview() {
   const [device, setDevice] = useState<Device>("desktop");
   const [nonce, setNonce] = useState(0);
   const [scale, setScale] = useState(1);
+  const [history, setHistory] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const stage = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { url?: string; device?: Device };
+      const s = JSON.parse(localStorage.getItem(KEY) ?? "{}") as { url?: string; device?: Device; history?: string[] };
       if (s.url) { setInput(s.url.replace(/^http:\/\//, "")); setUrl(s.url); }
       if (s.device && s.device in DEVICES) setDevice(s.device);
+      if (Array.isArray(s.history)) setHistory(s.history.filter((item): item is string => typeof item === "string").slice(0, 5));
     } catch { /* first visit */ }
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ url, device })); } catch { /* not remembered */ }
-  }, [url, device]);
+    if (!loaded) return;
+    try { localStorage.setItem(KEY, JSON.stringify({ url, device, history })); } catch { /* not remembered */ }
+  }, [url, device, history, loaded]);
 
   // Scale the device frame down to fit the space available.
   useEffect(() => {
@@ -54,7 +59,17 @@ export function SitePreview() {
   }, [device]);
 
   const d = DEVICES[device];
-  const go = (e: React.FormEvent) => { e.preventDefault(); const u = normalize(input); if (u) { setUrl(u); setNonce((n) => n + 1); } };
+  const go = (e: React.FormEvent) => {
+    e.preventDefault();
+    const u = normalize(input);
+    if (u) {
+      setUrl(u);
+      setNonce((n) => n + 1);
+      setHistory((current) => [u, ...current.filter((item) => item !== u)].slice(0, 5));
+    }
+  };
+
+  const loadAddress = (address: string) => { setInput(address.replace(/^http:\/\//, "")); setUrl(address); setNonce((n) => n + 1); };
 
   return (
     <div className="flex min-h-[70vh] flex-1 flex-col gap-3">
@@ -82,6 +97,24 @@ export function SitePreview() {
           </>
         )}
       </div>
+
+      {history.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" aria-label="Recent preview addresses">
+          {history.map((address) => (
+            <span key={address} className="inline-flex max-w-full items-center rounded-full border border-[hsl(var(--border-default))] text-[hsl(var(--fg-dim))]">
+              <button type="button" onClick={() => loadAddress(address)} title={address}
+                className="max-w-[260px] truncate rounded-l-full px-2.5 py-1 text-xs hover:bg-[hsl(var(--border-default))]/40">
+                {address.replace(/^https?:\/\//, "")}
+              </button>
+              <button type="button" onClick={() => setHistory((current) => current.filter((item) => item !== address))}
+                title={`Remove ${address}`} aria-label={`Remove ${address} from recent addresses`}
+                className="rounded-r-full p-1 hover:bg-[hsl(var(--border-default))]/60">
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       <div ref={stage} className="relative flex flex-1 items-start justify-center overflow-hidden rounded-xl border border-[hsl(var(--border-default))] bg-black/30 p-4">
         {!url ? (
