@@ -48,6 +48,22 @@ export function hermesHome(): string {
   return existsSync(p) ? p : root;
 }
 
+/**
+ * One value from the active profile's .env (server-side only; never send it to the browser).
+ * Used for the gateway's API_SERVER_KEY so the Console can talk to its own local Hermes.
+ */
+export function profileEnv(name: string): string | null {
+  try {
+    for (const line of readFileSync(join(hermesHome(), ".env"), "utf8").split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+      if (m && m[1] === name && m[2]) return m[2].replace(/^(['"])(.*)\1$/, "$2");
+    }
+  } catch {
+    /* no .env */
+  }
+  return null;
+}
+
 function readYaml(path: string): Record<string, unknown> {
   try {
     // gray-matter already ships a YAML parser; wrap the file as front matter.
