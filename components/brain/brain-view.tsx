@@ -29,6 +29,15 @@ const LINKS = [
   ["Today", "/today"], ["Skills", "/skills"], ["Wiki", "/wiki"], ["Teardowns", "/teardowns"],
   ["Tools", "/tools"], ["Journal", "/journal"], ["Sources", "/sources"], ["Settings", "/settings"],
 ] as const;
+type BuildPhase = "scaffold" | "code" | "test" | "launch";
+type Build = {
+  status: "none" | "running" | "done" | "error";
+  slug?: string; title?: string; from?: string | null; dir?: string | null; url?: string | null;
+  phase?: BuildPhase; done?: BuildPhase[]; error?: string | null; summary?: string | null;
+  started?: string; seconds?: number; opened?: number;
+  log?: { who: string; text: string; at: number }[];
+};
+const BUILD_PHASES: BuildPhase[] = ["scaffold", "code", "test", "launch"];
 type LiveState = "listening" | "thinking" | "working" | "speaking" | "idle";
 type Live = {
   state?: LiveState; heard?: string; said?: string; tool?: string | null; focus?: string | null;
@@ -286,6 +295,38 @@ export function BrainView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [td]);
 
+  // ---------- build polling (rebuild-from-teardown → scripts/build-status.mjs) ----------
+  const [build, setBuild] = useState<Build>({ status: "none" });
+  const [buildOpen, setBuildOpen] = useState(false);
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      const r = await fetch("/api/build", { headers: auth }).then((x) => x.json()).catch(() => null);
+      if (!stop && r) setBuild(r as Build);
+    };
+    void tick();
+    const id = setInterval(() => void tick(), build.status === "running" ? 1500 : 5000);
+    return () => { stop = true; clearInterval(id); };
+  }, [auth, build.status]);
+  useEffect(() => { if (build.status === "running") setBuildOpen(true); }, [build.status, build.started]);
+
+  // Finished build → caption once (not on page load).
+  const buildAnnounced = useRef<string | null>(null);
+  useEffect(() => {
+    if (build.status === "done" && build.started && buildAnnounced.current !== build.started) {
+      if (buildAnnounced.current !== null) {
+        const mins = build.seconds ? Math.max(1, Math.round(build.seconds / 60)) : 0;
+        const line = `Built and tested ${build.title}${mins ? ` in ${mins} minute${mins === 1 ? "" : "s"}` : ""}.${build.url ? " It's running now." : ""}`;
+        setCaption(line);
+        if (voice.enabled) void voice.speak(line);
+      }
+      buildAnnounced.current = build.started;
+    } else if (build.status !== "none" && buildAnnounced.current === null) {
+      buildAnnounced.current = build.status === "done" ? (build.started ?? "") : "";
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [build]);
+
   // ---------- live turn mirror (agentic-os-live Hermes plugin) ----------
   const [live, setLive] = useState<Live>({ state: "idle" });
   useEffect(() => {
@@ -339,7 +380,7 @@ export function BrainView({
   const linked = sel ? [...(neighbors.get(sel.id) ?? [])].map((id) => byId.get(id)!).filter(Boolean).slice(0, 40) : [];
   const ringState = voice.speaking ? "SPEAKING"
     : liveState !== "idle" ? liveState.toUpperCase()
-    : td.status === "running" ? "WORKING" : caption ? "REPORTING" : "IDLE";
+    : td.status === "running" ? "WORKING" : build.status === "running" ? "BUILDING" : caption ? "REPORTING" : "IDLE";
   const modelLabel = (live.model ?? brain.model ?? "no model").replace(/^[a-z-]+\//, "").replace(/^claude-/, "").replace(/-(\d)-(\d)$/, " $1.$2").toUpperCase();
 
   const panel = "rounded-lg border border-white/[0.06] bg-[#0b0f14]/85 backdrop-blur-md";
@@ -478,11 +519,15 @@ export function BrainView({
         {td.status !== "none" && (
           <button onClick={() => setTdOpen((o) => !o)} className={`${mono} rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/5`}>Teardown</button>
         )}
+        {build.status !== "none" && (
+          <button onClick={() => setBuildOpen((o) => !o)} className={`${mono} rounded px-2 py-1 text-[11px] text-white/70 hover:bg-white/5`}>Build</button>
+        )}
       </div>
 
+      <div className="pointer-events-none absolute top-14 flex w-[460px] max-w-[calc(100vw-24px)] flex-col gap-2 transition-all" style={{ left: collapsed ? 56 : 300 }}>
       {/* TEARDOWN PANEL */}
       {tdOpen && td.status !== "none" && (
-        <div className={`${panel} absolute top-14 w-[460px] p-3.5 transition-all`} style={{ left: collapsed ? 56 : 300 }}>
+        <div className={`${panel} pointer-events-auto p-3.5`}>
           <div className="flex items-center justify-between">
             <div className={`${mono} text-[12px]`}>
               <span style={{ color: accent }} className="font-bold tracking-[0.15em]">TEARDOWN</span>{" "}
@@ -533,6 +578,57 @@ export function BrainView({
           )}
         </div>
       )}
+
+      {/* BUILD CARD */}
+      {buildOpen && build.status !== "none" && (
+        <div className={`${panel} pointer-events-auto w-[380px] max-w-full p-3`} role="status" aria-live="polite">
+          <div className="flex items-center justify-between gap-2">
+            <div className={`${mono} truncate text-[11.5px]`}>
+              <span style={{ color: accent }} className="font-bold tracking-[0.15em]">BUILD</span>{" "}
+              <span className="text-white/85">{build.title}</span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {build.status === "running" && <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full" style={{ background: accent }} />}
+              <button onClick={() => setBuildOpen(false)} className="text-white/30 hover:text-white/70" aria-label="Close build"><X className="h-3 w-3" /></button>
+            </div>
+          </div>
+          <ul className={`${mono} mt-2 space-y-0.5 text-[10.5px] leading-snug`}>
+            {(build.log ?? []).slice(-5).map((l) => (
+              <li key={`${l.at}-${l.text}`} className="truncate text-white/55">
+                <span className="mr-1.5 font-bold" style={{ color: l.who === "agent" ? accent : "#fbbf24" }}>
+                  {(l.who === "agent" ? brain.agent : l.who).toUpperCase()}
+                </span>· {l.text}
+              </li>
+            ))}
+            {build.error && <li className="text-red-400">{build.error}</li>}
+          </ul>
+          <div className="mt-2.5 grid grid-cols-4 gap-1">
+            {BUILD_PHASES.map((p) => {
+              const isDone = build.done?.includes(p);
+              const active = build.status === "running" && build.phase === p;
+              const failed = build.status === "error" && build.phase === p;
+              return (
+                <div key={p} className={`${mono} rounded border py-1 text-center text-[9px] tracking-[0.12em]`}
+                  style={active ? { borderColor: accent, color: accent, background: "rgba(255,255,255,0.04)" }
+                    : failed ? { borderColor: "#f87171", color: "#f87171" }
+                    : isDone ? { borderColor: "rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.7)" }
+                    : { borderColor: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.25)" }}>
+                  {isDone ? "✓ " : ""}{p.toUpperCase()}
+                </div>
+              );
+            })}
+          </div>
+          {build.status === "done" && (
+            <div className={`${mono} mt-2 flex items-center justify-between gap-2 text-[10px] text-white/50`}>
+              <span className="truncate">✓ built{build.seconds ? ` in ${Math.max(1, Math.round(build.seconds / 60))} min` : ""}{build.dir ? ` · ${build.dir.split(/[\\/]/).slice(-2).join("/")}` : ""}</span>
+              {build.url && (
+                <a href={build.url} target="_blank" rel="noreferrer" className="shrink-0 rounded px-2 py-0.5 font-bold" style={{ background: accent, color: "#04120c" }}>Open app</a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      </div>
 
       {/* RIGHT: filter + ring + modes */}
       <div className="absolute right-3 top-3 flex flex-col items-end gap-3">

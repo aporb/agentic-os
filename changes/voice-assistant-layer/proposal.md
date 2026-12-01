@@ -110,4 +110,15 @@ The two items previously left out are now built without a chat surface. A Hermes
 
 Verified with real `hermes -p <profile> -z` turns: states thinking → working (search_files, read_file) → speaking, focus resolved to `wiki/teardowns/<slug>.md`, HUD flew to the node and showed captions.
 
+## Follow-up: build progress and app windows (shipped)
+
+From the REA video ("I Gave My AI Assistant the Power to Reverse Engineer ANYTHING!", https://www.youtube.com/watch?v=84CkBM_jF4g). Its teardown, read-aloud and rebuild skills already existed (`cpo/teardown`, `cto/rebuild-from-teardown`), so no new skills were added. Two gaps closed:
+
+| Piece | Files |
+|------|-------|
+| `start / phase / log / done / fail` writes `~/.hermes/agentic-os/build/current.json`; `open <url>` launches the build in its own Chrome/Edge `--app` window | `scripts/build-status.mjs` |
+| Read-only `GET /api/build` | `app/api/build/route.ts` |
+| Brain HUD build card: last log lines, SCAFFOLD / CODE / TEST / LAUNCH phases, Open app, BUILDING ring state, spoken caption when done | `components/brain/brain-view.tsx` |
+| Skill reports each phase and opens the finished build in its own window | `hermes/skills/cto/rebuild-from-teardown.md` (v1.1.0) |
+
 Still not built: in-Console microphone or hands-free toggle (that would be a chat surface). Hands-free stays in Hermes voice mode with the wake phrase.
