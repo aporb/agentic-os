@@ -1,15 +1,17 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { validateToken } from "@/lib/auth";
 import { getInsights, generateHTMLReport } from "@/lib/insights";
 
 /**
  * GET /api/insights/export
  *
  * Returns a standalone HTML report string.
- * No auth required — read-only data behind Tailscale network.
+ * Requires the session token (see lib/auth.ts), like every other /api route.
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!validateToken(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const data = getInsights();
     const html = generateHTMLReport(data);

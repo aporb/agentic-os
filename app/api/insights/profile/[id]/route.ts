@@ -1,18 +1,20 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { validateToken } from "@/lib/auth";
 import { getProfileDeepDive } from "@/lib/insights";
 
 /**
  * GET /api/insights/profile/{id}
  *
  * Returns deep dive for a specific profile.
- * No auth required — read-only data behind Tailscale network.
+ * Requires the session token (see lib/auth.ts), like every other /api route.
  */
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  request: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!validateToken(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const { id } = await params;
     const data = getProfileDeepDive(id);
