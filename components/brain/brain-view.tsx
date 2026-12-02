@@ -93,7 +93,6 @@ export function BrainView({
   const [display, setDisplay] = useState({ particles: true, rotate: true, stars: true });
   const [theme, setTheme] = useState(0);
   const [colorMode, setColorMode] = useState<"type" | "heat">("type");
-  const [ringMode, setRingMode] = useState<"RING" | "CUBE" | "FACE">("RING");
   const [td, setTd] = useState<Teardown>({ status: "none" });
   const [tdOpen, setTdOpen] = useState(false);
   const [report, setReport] = useState<{ slug: string; html: string } | null>(null);
@@ -718,7 +717,7 @@ export function BrainView({
         </div>
 
       <div className="flex flex-col items-center gap-2 self-center pt-[max(0px,calc(50vh-300px))]">
-        <Ring accent={accent} glow={THEMES[theme].glow} name={brain.agent} mode={ringMode} active={ringState !== "IDLE"} />
+        <Ring accent={accent} glow={THEMES[theme].glow} name={brain.agent} active={ringState !== "IDLE"} />
         <div className="flex gap-1.5">
           <span className={`${mono} rounded-full border px-2 py-0.5 text-[9px] font-bold`} style={{ borderColor: accent, color: accent }}>● {ringState}</span>
           <span className={`${mono} rounded-full border border-white/15 px-2 py-0.5 text-[9px] text-white/60`}>● {modelLabel}</span>
@@ -730,12 +729,6 @@ export function BrainView({
         </div>
         {voiceLabel && <div className={`${mono} max-w-[220px] truncate text-center text-[9px] text-white/40`} title="Change it by voice: “switch to your local voice”">♪ {voiceLabel}</div>}
         {voice.error && <div className={`${mono} max-w-[180px] text-center text-[9px] text-red-300/70`}>voice: {voice.error}</div>}
-        <div className="flex gap-1">
-          {(["RING", "CUBE", "FACE"] as const).map((m) => (
-            <button key={m} onClick={() => setRingMode(m)} className={`${mono} rounded-full px-2 py-0.5 text-[8px]`}
-              style={ringMode === m ? { border: `1px solid ${accent}`, color: accent } : { color: "rgba(255,255,255,0.4)" }}>{m}</button>
-          ))}
-        </div>
         {td.status === "running" && <div className={`${mono} max-w-[150px] text-center text-[9px] text-white/45`}>● REA is taking {td.target} apart…</div>}
         {liveState === "working" && live.tool && <div className={`${mono} max-w-[170px] truncate text-center text-[9px] text-white/45`}>● using {live.tool}</div>}
       </div>
@@ -790,7 +783,7 @@ export function BrainView({
 }
 
 /** The assistant's HUD ring. Pure SVG + CSS animation; letters come from the configured agent name. */
-function Ring({ accent, glow, name, mode, active }: { accent: string; glow: string; name: string; mode: string; active: boolean }) {
+function Ring({ accent, glow, name, active }: { accent: string; glow: string; name: string; active: boolean }) {
   // Strip dots/spaces first so a name saved as "C.E.L.E.S.T.E." doesn't render as "C...E...".
   const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "").split("").join(".") + ".";
   const ticks = Array.from({ length: 60 }, (_, i) => i);
@@ -810,13 +803,7 @@ function Ring({ accent, glow, name, mode, active }: { accent: string; glow: stri
       </svg>
       <div className="absolute inset-[30%] flex items-center justify-center rounded-full"
         style={{ background: `radial-gradient(circle, ${accent}55 0%, ${accent}22 55%, transparent 72%)`, border: `1.5px solid ${accent}`, animation: active ? "pulse 1.6s ease-in-out infinite" : undefined }}>
-        {mode === "FACE" ? (
-          <span className="text-[22px]">◉‿◉</span>
-        ) : mode === "CUBE" ? (
-          <span className="h-6 w-6 border-2" style={{ borderColor: accent, transform: "rotate(45deg)", animation: "spin 4s linear infinite" }} />
-        ) : (
-          <span className="font-[family-name:var(--font-mono)] text-[9px] font-bold tracking-[0.2em]" style={{ color: "#d1fae5" }}>{letters}</span>
-        )}
+        <span className="font-[family-name:var(--font-mono)] text-[9px] font-bold tracking-[0.2em]" style={{ color: "#d1fae5" }}>{letters}</span>
       </div>
       <style>{`@keyframes spin { to { transform: rotate(360deg) } } @keyframes pulse { 50% { opacity: .65 } }`}</style>
     </div>
