@@ -791,7 +791,8 @@ export function BrainView({
 
 /** The assistant's HUD ring. Pure SVG + CSS animation; letters come from the configured agent name. */
 function Ring({ accent, glow, name, mode, active }: { accent: string; glow: string; name: string; mode: string; active: boolean }) {
-  const letters = name.toUpperCase().split("").join(".") + ".";
+  // Strip dots/spaces first so a name saved as "C.E.L.E.S.T.E." doesn't render as "C...E...".
+  const letters = name.toUpperCase().replace(/[^A-Z0-9]/g, "").split("").join(".") + ".";
   const ticks = Array.from({ length: 60 }, (_, i) => i);
   return (
     <div className="relative h-[136px] w-[136px]" style={{ filter: `drop-shadow(0 0 14px ${glow})` }}>
