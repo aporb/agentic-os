@@ -130,7 +130,11 @@ export function VoiceDock({ token, agent = "Celeste" }: { token: string; agent?:
         scheduleCollapse();
       }
     } catch (e) {
-      setError((e as Error).message);
+      // A TypeError here means the connection dropped, usually because the Console
+      // server restarted mid-turn (the assistant can restart it itself).
+      setError(e instanceof TypeError
+        ? "Lost the connection to the Console before the reply came back. It may have restarted; ask again."
+        : (e as Error).message);
       setPhase("idle");
     }
   }, [token, voice, scheduleCollapse]);

@@ -439,16 +439,55 @@ class HermesClient {
       extraHeaders["X-Hermes-Session-Id"] = options.sessionId;
     }
 
+    // Stream, then join the deltas. A non-streamed reply sends no headers until the
+    // whole agent turn ends, and Node's fetch gives up after 5 minutes without
+    // headers, so long tool-heavy turns died with "fetch failed". Streaming gets
+    // headers at once and Hermes sends a keepalive every ~10s while tools run.
     const res = await fetch(`${this.baseUrl}/v1/chat/completions`, {
       method: "POST",
-      headers: this.headers(extraHeaders),
-      body: JSON.stringify({ model: "hermes-agent", messages, stream: false }),
+      headers: { ...this.headers(extraHeaders), accept: "text/event-stream" },
+      body: JSON.stringify({ model: "hermes-agent", messages, stream: true }),
     });
-    if (!res.ok) throw new Error(`Chat failed: ${res.status}`);
-    const data = (await res.json()) as {
-      choices: Array<{ message: { content: string } }>;
+    if (!res.ok || !res.body) throw new Error(`Chat failed: ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let out = "";
+    const take = (block: string) => {
+      // Named events (hermes.tool.progress) and ": keepalive" comments carry no reply text.
+      if (/^event:/m.test(block)) return;
+      for (const line of block.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        const raw = line.slice(5).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(raw) as {
+            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          };
+          const c = chunk.choices?.[0];
+          out += c?.delta?.content ?? c?.message?.content ?? "";
+        } catch {
+          /* partial or non-JSON line: skip */
+        }
+      }
     };
-    return data.choices?.[0]?.message?.content ?? "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        let i: number;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          take(buf.slice(0, i));
+          buf = buf.slice(i + 2);
+        }
+      }
+      if (buf.trim()) take(buf);
+    } finally {
+      reader.cancel().catch(() => {});
+    }
+    return out.trim();
   }
 
   // ------------------------------------------------------------------------
