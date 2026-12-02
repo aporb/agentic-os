@@ -3,8 +3,9 @@ import { validateToken } from "@/lib/auth";
 import { MAX_SPEECH_CHARS, speak, voiceStatus } from "@/lib/voice";
 
 /**
- * The assistant's voice. Not a chat surface: it only reads Console text aloud
- * (teardown summaries, reports) with the voice configured in Hermes.
+ * The assistant's voice: text to speech only, with the voice configured in
+ * Hermes. Used to read Console text aloud (teardown summaries, reports) and to
+ * speak the voice dock's replies. Turns themselves go through /api/brain/ask.
  *   GET                  → { profile, provider, voice, auto, available }
  *   POST { text }        → audio (mp3/wav) rendered by Hermes' TTS
  */

@@ -64,7 +64,7 @@ Build steps, API key setup, telephony provider, voice-clone service, MCP config,
 
 ## Conventions this has to respect (from AGENTS.md)
 
-- **No chat surface in the Next.js app.** Voice conversation lives in Hermes (CLI/TUI/dashboard/Telegram), not a new React chat page.
+- **No chat surface in the Next.js app.** Voice conversation lives in Hermes (CLI/TUI/dashboard/Telegram), not a new React chat page. The one exception is the voice dock (see "Follow-up: Console voice dock" below): one text box and mic that send a single turn and show a single reply.
 - **No named-character mascots in shipped code.** "JARVIS" goes in the user's own `persona.md` and wake word, never in shipped skills or UI strings.
 - **Hermes mutations go through bridge skills.** Model switches, cron registration, connector installs are bridge skills, not new Next.js write paths.
 - **No paid search APIs.** Research stays on ddgr → gogcli → browser.
@@ -134,4 +134,16 @@ From "I Stopped Paying for AI APIs… and Built This Jarvis Instead" (https://ww
 
 Installs left to the user: Ollama plus a tool-capable model (`ollama pull qwen3.5:9b`, ~7.6 GB), Voice Studio (AGPL app; default voice weights CC-BY-NC).
 
-Still not built: in-Console microphone or hands-free toggle (that would be a chat surface). Hands-free stays in Hermes voice mode with the wake phrase.
+## Follow-up: Console voice dock (shipped)
+
+Superseded the earlier "no in-Console microphone" decision. AGENTS.md and CLAUDE.md now name the dock as the single allowed exception to the no-chat-surface rule, and it must stay that small (no threads, no history page).
+
+| Piece | Files |
+|------|-------|
+| Dock on every Console page: one text box and a mic toggle (click or Alt+M), hides when idle, Esc dismisses | `components/voice/voice-dock.tsx` |
+| Hands-free: while the mic is on, a turn starts when you say the assistant's name; a short follow-up window needs no name; the mic pauses while the assistant thinks and speaks | `components/voice/voice-dock.tsx` |
+| Speech-to-text via the browser's Web Speech API (Chrome/Edge); typing works everywhere | `components/voice/voice-dock.tsx` |
+| One turn to Hermes | `app/api/brain/ask/route.ts` |
+| Reply spoken in the configured voice | `app/api/voice/route.ts`, `components/voice/use-voice.ts` |
+
+Hermes voice mode with the wake phrase still works on its own outside the Console.
