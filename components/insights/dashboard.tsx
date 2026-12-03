@@ -23,7 +23,7 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export function Dashboard() {
+export function Dashboard({ token }: { token: string }) {
   const [data, setData] = useState<InsightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +32,9 @@ export function Dashboard() {
 
   const fetchData = useCallback(async () => {
     try {
-      const res = await fetch("/api/insights");
+      const res = await fetch("/api/insights", {
+        headers: { authorization: `Bearer ${token}` },
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as InsightsResponse;
       setData(json);
@@ -43,7 +45,7 @@ export function Dashboard() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     fetchData();
