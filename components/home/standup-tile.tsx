@@ -15,7 +15,7 @@ export function StandupTile({ brief }: { brief: StandupBrief | null }) {
     return (
       <Card className="flex flex-col">
         <div className="flex items-center justify-between px-5 pt-4 pb-2">
-          <span className="label-uppercase">Today's standup</span>
+          <span className="label-uppercase">Today&apos;s standup</span>
         </div>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center">
           <p className="max-w-xs text-sm text-[hsl(var(--fg-secondary))]">
@@ -44,7 +44,7 @@ export function StandupTile({ brief }: { brief: StandupBrief | null }) {
   return (
     <Card>
       <div className="flex items-center justify-between px-5 pt-4 pb-3">
-        <span className="label-uppercase">Today's standup</span>
+        <span className="label-uppercase">Today&apos;s standup</span>
         <span className="font-mono text-[10px] text-[hsl(var(--fg-dim))]">
           {brief.date}
         </span>

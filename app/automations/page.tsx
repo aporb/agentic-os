@@ -18,7 +18,7 @@ export default async function AutomationsPage() {
       <header className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Automations</h1>
         <p className="text-sm text-muted-foreground">
-          Scheduled runs registered with Hermes' cron scheduler. Read-only here in v1 —
+          Scheduled runs registered with Hermes&apos; cron scheduler. Read-only here in v1 —
           register new automations via <code>/agentic-os</code> bridge commands or the Hermes CLI.
         </p>
       </header>
@@ -34,7 +34,7 @@ export default async function AutomationsPage() {
           {jobs.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No automations yet. The default install registers <code>vault-index-sync</code> and{" "}
-              <code>daily-standup</code>; if you don't see them, run <code>/agentic-os doctor</code>.
+              <code>daily-standup</code>; if you don&apos;t see them, run <code>/agentic-os doctor</code>.
             </p>
           ) : (
             <ul className="divide-y divide-border">
