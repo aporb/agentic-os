@@ -50,8 +50,8 @@ SECRET = re.compile(
 # Name=value pairs for keys the token formats above cannot see (FISH_API_KEY=..., password: ...).
 SECRET_ENV = re.compile(
     r"(?i)\b((?:API[-_]?KEY|APIKEY|ACCESS[-_]?TOKEN|AUTH[-_]?TOKEN|CLIENT[-_]?SECRET|PRIVATE[-_]?KEY|"
-    r"SECRET|PASSWORD|PASSWD)|[A-Z0-9]+_[A-Z0-9_]*(?:KEY|TOKEN|SECRET))"
-    r"(\s*[=:]\s*)(['\"]?)([^\s'\"\n]{6,})\3"
+    r"TOKEN|SECRET|PASSWORD|PASSWD)|[A-Z0-9]+_[A-Z0-9_]*(?:KEY|TOKEN|SECRET))"
+    r"(\s*[=:]\s*)(?:\"([^\"\n]{4,})\"|'([^'\n]{4,})'|([^\s'\"\n]{6,}))"
 )
 NOISE = re.compile(r"<(system-reminder|command-[a-z-]+|local-command-[a-z-]+|environment_context|user_instructions|"
                    r"permissions instructions|turn_aborted|skill|INSTRUCTIONS)[^>]*>.*?</\1[^>]*>", re.S)
@@ -70,9 +70,19 @@ def vault() -> Path:
     return p
 
 
+def _redact_assignment(m: re.Match) -> str:
+    if m.group(3) is not None:
+        value = '"[redacted key]"'
+    elif m.group(4) is not None:
+        value = "'[redacted key]'"
+    else:
+        value = "[redacted key]"
+    return f"{m.group(1)}{m.group(2)}{value}"
+
+
 def scrub(text: str) -> str:
     """Redact known provider tokens and KEY=value / password: value pairs."""
-    text = SECRET_ENV.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}[redacted key]{m.group(3)}", text or "")
+    text = SECRET_ENV.sub(_redact_assignment, text or "")
     return SECRET.sub("[redacted key]", text)
 
 
@@ -93,6 +103,7 @@ def yaml_str(s: str) -> str:
 def write_session(out_dir: Path, tool: str, sid: str, started: str, title: str, turns: list[tuple[str, str]],
                   extra: dict | None = None) -> str:
     """Returns 'new', 'updated' or 'same'."""
+    title = scrub(title)
     turns = [(r, t) for r, t in turns if t]
     if not turns:
         return "empty"
@@ -204,7 +215,7 @@ def run_import(tool: str, src: str | None, since: str | None) -> dict:
            "chatgpt": lambda: chatgpt_sessions(Path(src), since)}[tool]
     counts = {"new": 0, "updated": 0, "same": 0, "empty": 0}
     for sid, started, turns, extra in gen():
-        title = extra.pop("original_title", "") or title_from(turns)
+        title = scrub(extra.pop("original_title", "") or title_from(turns))
         counts[write_session(out, tool, sid, started, title, turns, extra)] += 1
     return {"tool": tool, "folder": str(out), **counts}
 
@@ -214,6 +225,8 @@ def remember(text: str, title: str | None, tags: list[str]) -> Path:
     d = v / "wiki" / "memories"
     d.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now().astimezone()
+    text = scrub(text or "")
+    title = scrub(title or "").strip()
     if not title:
         flat = re.sub(r"\s+", " ", text).strip()
         title = flat if len(flat) <= 70 else flat[:70].rsplit(" ", 1)[0].rstrip(",;:") + "…"
@@ -224,7 +237,7 @@ def remember(text: str, title: str | None, tags: list[str]) -> Path:
         path = d / f"{now:%Y-%m-%d}-{slug(title, 50)}-{i}.md"
         i += 1
     path.write_text(f"---\ntype: memory\ntitle: {yaml_str(title)}\ndate: {now:%Y-%m-%d}\nsaved: {now.isoformat(timespec='seconds')}\n"
-                    f"tags: [{', '.join(['memory', *tags])}]\n---\n\n{scrub(text.strip())}\n", encoding="utf-8")
+                    f"tags: [{', '.join(['memory', *tags])}]\n---\n\n{text}\n", encoding="utf-8")
     return path
 
 

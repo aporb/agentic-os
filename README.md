@@ -168,8 +168,8 @@ The non-Hermes files describe the codebase for agents helping you build features
 
 ## Roadmap
 
-- **v1 (shipped now)** — 7 packs, 60 skills, 7 screens, install-via-Hermes flow, real Hermes api_server integration, light/dark mode.
-- **v1.x** — The remaining 13 skills from the v2 design (CEO 3, Revenue 4, Marketing 6) → 73 total. Inline wiki body editor (CodeMirror). SSRF protection on the URL ingester. Supply-chain hardening on the in-app updater.
+- **v1 (shipped now)** — 7 packs, 75 skills, 7 screens, install-via-Hermes flow, real Hermes api_server integration, light/dark mode.
+- **v1.x** — The remaining 13 skills from the v2 design (CEO 3, Revenue 4, Marketing 6) → 88 total. Inline wiki body editor (CodeMirror). SSRF protection on the URL ingester. Supply-chain hardening on the in-app updater.
 - **v2** — Multi-agent orchestration (skills chain across packs into Sunday-evening runs). Skill marketplace for community-contributed packs. Optional cloud vault sync.
 
 ## Kodax
