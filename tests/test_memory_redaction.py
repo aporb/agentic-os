@@ -37,14 +37,14 @@ class RedactionTest(unittest.TestCase):
     def test_remember_scrubs_derived_title(self):
         note = memory.remember(f"{KEY} is the new key", None, [])
         text = note.read_text(encoding="utf-8")
-        self.assertNotIn(KEY, note.name)
+        self.assertNotIn(memory.slug(KEY), note.name)
         self.assertNotIn(KEY, text)
         self.assertIn("[redacted key]", text)
 
     def test_remember_scrubs_explicit_title(self):
         note = memory.remember("note", f"key {KEY}", [])
         text = note.read_text(encoding="utf-8")
-        self.assertNotIn(KEY, note.name)
+        self.assertNotIn(memory.slug(KEY), note.name)
         self.assertNotIn(KEY, text)
         self.assertIn("[redacted key]", text)
 
@@ -59,9 +59,22 @@ class RedactionTest(unittest.TestCase):
             setattr(memory, "chatgpt_sessions", original)
         note = next((self.vault / "sources" / "chats" / "chatgpt").glob("*.md"))
         text = note.read_text(encoding="utf-8")
-        self.assertNotIn(KEY, note.name)
+        self.assertNotIn(memory.slug(KEY), note.name)
         self.assertNotIn(KEY, text)
         self.assertIn('title: "Leaked [redacted key]"', text)
+
+    def test_imported_chat_without_id_scrubs_fallback_slug(self):
+        original = getattr(memory, "chatgpt_sessions")
+        setattr(memory, "chatgpt_sessions", lambda src, since: iter([
+            ("", "2026-12-02", [("user", "hello")], {"original_title": f"Leaked {KEY}"})
+        ]))
+        try:
+            memory.run_import("chatgpt", str(self.vault / "export.json"), None)
+        finally:
+            setattr(memory, "chatgpt_sessions", original)
+        note = next((self.vault / "sources" / "chats" / "chatgpt").glob("*.md"))
+        self.assertNotIn(memory.slug(KEY), note.name)
+        self.assertNotIn(KEY, note.read_text(encoding="utf-8"))
 
     def test_quoted_multiword_and_bare_token_redacted(self):
         out = memory.scrub('password: "correct horse battery staple" token: abcdef123456')

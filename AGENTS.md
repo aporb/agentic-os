@@ -11,7 +11,7 @@ Not a SaaS. Not a chat app. Not a markdown-only template. The Console is a real 
 ## Source-of-truth documents (read first)
 
 - **`wiki/draft-agentic-os-spec.md`** — full product spec. §10 has the positioning rules. §3 has the file tree. §6 has the bridge architecture.
-- **`wiki/draft-skill-pack-design.md`** — 73-skill C-suite catalog. Migration map at Appendix B.
+- **`wiki/draft-skill-pack-design.md`** — 88-skill C-suite catalog (75 shipped + 13 planned). Migration map at Appendix B.
 - **`wiki/draft-build-plan.md`** — execution plan for v1.
 - **`wiki/methodology.md`** — the philosophy essay (also linked from the user-facing README).
 

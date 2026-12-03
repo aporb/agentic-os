@@ -204,7 +204,8 @@ def chatgpt_sessions(src: Path, since: str | None):
         started = dt.datetime.fromtimestamp(ts, dt.timezone.utc).isoformat() if ts else ""
         if since and started[:10] < since:
             continue
-        yield conv.get("id") or conv.get("conversation_id") or slug(conv.get("title", "")), started, turns, \
+        sid = conv.get("id") or conv.get("conversation_id") or slug(scrub(conv.get("title", "")))
+        yield sid, started, turns, \
             {"original_title": conv.get("title") or ""}
 
 
@@ -225,7 +226,7 @@ def remember(text: str, title: str | None, tags: list[str]) -> Path:
     d = v / "wiki" / "memories"
     d.mkdir(parents=True, exist_ok=True)
     now = dt.datetime.now().astimezone()
-    text = scrub(text or "")
+    text = scrub(text or "").strip()
     title = scrub(title or "").strip()
     if not title:
         flat = re.sub(r"\s+", " ", text).strip()
