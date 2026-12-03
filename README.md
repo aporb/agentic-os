@@ -76,16 +76,16 @@ The Console degrades gracefully when api_server is offline — sessions and cron
 
 ## The C-suite
 
-All seven packs ship now. **63 skills total.** Each pack is a folder of plain-English markdown skill files your agent reads and follows.
+All seven packs ship now. **75 skills total.** Each pack is a folder of plain-English markdown skill files your agent reads and follows.
 
 | Pack | Dir | Skills | Examples |
 |------|-----|--------|----------|
-| **CEO** | `ceo/` | 8 | Daily standup · Weekly review · Meeting prep · Competitor research · Strategic decision brief · Investor update · OKR check · Phone errand |
+| **CEO** | `ceo/` | 11 | Daily standup · Weekly review · Morning brief · Inbox triage · Meeting prep · Business profile · Investor update · Phone errand |
 | **Revenue** | `cro/` | 7 | Prospect research · Cold outreach email · Follow-up sequence · Sales call prep · Proposal draft · Pipeline health report · Win-loss debrief |
-| **Marketing** | `cmo/` | 6 | Blog post · Newsletter issue · LinkedIn post set · Content calendar · SEO keyword research · Case study draft |
-| **Product** | `cpo/` | 11 | Feature spec · User feedback synthesis · Backlog prioritization · Sprint planning brief · User story mapping · Release notes · Bug triage · Competitor product audit · Roadmap narrative · Onboarding analysis · NPS synthesis |
-| **Engineering** | `cto/` | 11 | Technical spec · OpenCode delegation · Code review · Dependency audit · Security review · ADR · Infrastructure cost audit · Incident postmortem · Dev onboarding doc · Smart commit · Tech debt register |
-| **AI Ops** | `caio/` | 12 | AI stack audit · Agent workflow design · Skill file authoring · Prompt library update · Model benchmarking · AI vendor research · LLM cost optimization · Automation failure triage · AI risk assessment · Data pipeline design · AI adoption briefing · Brain switch |
+| **Marketing** | `cmo/` | 7 | Blog post · Newsletter issue · LinkedIn post set · Content calendar · SEO keyword research · Case study draft · Image/video generation |
+| **Product** | `cpo/` | 12 | Feature spec · User feedback synthesis · Backlog prioritization · Sprint planning brief · User story mapping · Release notes · Bug triage · Competitor product audit · Teardown · Roadmap narrative · Onboarding analysis · NPS synthesis |
+| **Engineering** | `cto/` | 14 | Technical spec · OpenCode delegation · Agent sessions · Code review · Dependency audit · Security review · ADR · Infrastructure cost audit · Incident postmortem · Dev onboarding doc · Smart commit · Tech debt register · Rebuild from teardown · Remote access |
+| **AI Ops** | `caio/` | 16 | AI stack audit · Agent workflow design · Skill file authoring · Prompt library update · Model benchmarking · AI vendor research · LLM cost optimization · Automation failure triage · AI risk assessment · Data pipeline design · AI adoption briefing · Brain switch · Connect tools · Memory core · Photo search · Voice switch |
 | **Finance** | `cfo/` | 8 | Monthly financial summary · Unit economics · Pricing strategy brief · Investor metrics package · Expense audit · Runway scenario model · Tax prep data pull · Invoice draft |
 
 Customize any skill by dropping an edited copy into `<vault>/skills/<pack>/<name>.md`. **Vault overrides always win.** `git pull` on the Console code never clobbers your customizations.

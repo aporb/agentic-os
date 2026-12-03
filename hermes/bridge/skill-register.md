@@ -26,6 +26,7 @@ pack: bridge
 - Shipped skills live in `~/.hermes/skills/agentic-os/<pack>/<name>.md`
 - User overrides live in `<vault>/skills/<pack>/<name>.md`
 - On name conflict, **vault wins** — user customizations are sacred.
+- `~/.hermes/skills/agentic-os-skills/` is generated and replaced on every run. Edits made there are lost; edit `<vault>/skills/<pack>/<name>.md` instead.
 
 ## Steps
 

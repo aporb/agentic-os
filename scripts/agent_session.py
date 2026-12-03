@@ -417,6 +417,7 @@ def main() -> int:
     ap.add_argument("--title")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--message", "-m", default="")
+    ap.add_argument("--stdin", action="store_true", help="read the task text from stdin, not argv")
     a = ap.parse_args()
 
     if a.action == "_run":
@@ -425,7 +426,7 @@ def main() -> int:
         print(json.dumps({k: {"name": NAMES[k], "path": f()} for k, f in BINS.items()}, indent=2))
         return 0
     if a.action == "start":
-        task = " ".join(a.args).strip()
+        task = (sys.stdin.read() if a.stdin else " ".join(a.args)).strip()
         if not task:
             print("Say what the agent should do.", file=sys.stderr)
             return 2

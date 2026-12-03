@@ -20,10 +20,15 @@ const SCRIPT = join(process.cwd(), "scripts", "agent_session.py");
 const PYTHON = process.env.AGENTIC_OS_PYTHON || (process.platform === "win32" ? "python" : "python3");
 const ID = /^[a-z0-9-]{6,40}$/;
 
-function run(args: string[], timeout = 30_000): Promise<string> {
-  return new Promise((resolve, reject) =>
-    execFile(PYTHON, [SCRIPT, ...args], { timeout, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
-      (err, out, errOut) => (err ? reject(new Error((errOut || err.message).trim().split("\n").pop())) : resolve(out))));
+function run(args: string[], timeout = 30_000, input?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(PYTHON, [SCRIPT, ...args], { timeout, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+      (err, out, errOut) => (err ? reject(new Error((errOut || err.message).trim().split("\n").pop())) : resolve(out)));
+    if (input !== undefined && child.stdin) {
+      child.stdin.on("error", () => {});
+      child.stdin.end(input);
+    }
+  });
 }
 
 function read(id: string): Record<string, unknown> | null {
@@ -90,9 +95,9 @@ export async function POST(req: NextRequest) {
     if (agent !== "codex" && agent !== "claude") return NextResponse.json({ error: "Pick Codex or Claude Code." }, { status: 400 });
     if (!task?.trim()) return NextResponse.json({ error: "Say what the agent should do." }, { status: 400 });
     if (!dir?.trim() || !existsSync(dir.trim())) return NextResponse.json({ error: "That folder doesn't exist." }, { status: 400 });
-    const args = ["start", "--agent", agent, "--dir", dir.trim(), task.trim().slice(0, 8000)];
+    const args = ["start", "--agent", agent, "--dir", dir.trim(), "--stdin"];
     if (title?.trim()) args.push("--title", title.trim().slice(0, 100));
-    return NextResponse.json(JSON.parse(await run(args)));
+    return NextResponse.json(JSON.parse(await run(args, 30_000, task.trim().slice(0, 8000))));
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

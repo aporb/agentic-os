@@ -59,6 +59,7 @@ To stop: `tailscale serve --https=443 off`.
 
 - Tailnet only. Never `tailscale funnel`, never open port 18443 publicly, never bind the Console to 0.0.0.0.
 - Keys never travel through chat. The user pastes them into `.env` on the server.
+- The VPS bootstrap pipes vendor install scripts (NodeSource, Tailscale, and Ollama with `--with-ollama`) from the internet into `bash`/`sh` as root. They are not version-pinned. Read `{{AGENTIC_OS_DIR}}/scripts/vps-bootstrap.sh` before running it.
 - Ask before installing Tailscale or anything else on this machine.
 
 ## Output format

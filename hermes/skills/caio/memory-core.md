@@ -43,7 +43,7 @@ python "{{AGENTIC_OS_DIR}}/scripts/memory.py"
 1. **Save a memory.** "Remember that the launch moved to March" → `M remember "The launch moved to March." --index`. Keep the user's words; add `--title` when a short label helps and `--tag` for a person or project name. Confirm in one line: "Saved."
 2. **Import chats.**
    - `M status` shows the vault, what's already imported and how many sessions each tool has.
-   - Claude Code and Codex: `M import all --index` (or `claude` / `codex`). Re-running only rewrites sessions that grew, so it's safe to repeat; `--since YYYY-MM-DD` limits it. The `memory-sync` Hermes cron runs `M sync` every 6 hours, so new chats arrive on their own; check it with `hermes cron list`.
+   - Claude Code and Codex: `M import all --index` (or `claude` / `codex`). Re-running only rewrites sessions that grew, so it's safe to repeat; `--since YYYY-MM-DD` limits it. The `memory-sync` Hermes cron runs `M sync` every 6 hours, so new chats arrive on their own; install it once with `M --install-cron`, then check it with `hermes cron list`.
    - ChatGPT: the user exports their data (ChatGPT → Settings → Data controls → Export data), then `M import chatgpt "<path to the .zip or conversations.json>" --index`.
    - Report counts in one sentence: "Imported 214 chats: 180 Claude Code, 34 Codex."
 3. **Answer from memory.** Search before answering: `M search <key words>` (keyword search, no API key needed). When `OPENROUTER_API_KEY` is set, `python "{{AGENTIC_OS_DIR}}/scripts/search_vectors.py" "<question>"` also finds notes by meaning. Read the top notes. Name the note a fact came from. If nothing matches, say so; never guess.

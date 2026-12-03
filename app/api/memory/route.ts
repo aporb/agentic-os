@@ -13,10 +13,15 @@ import { validateToken } from "@/lib/auth";
 const SCRIPT = join(process.cwd(), "scripts", "memory.py");
 const PYTHON = process.env.AGENTIC_OS_PYTHON || (process.platform === "win32" ? "python" : "python3");
 
-function run(args: string[], timeout = 20_000): Promise<string> {
-  return new Promise((resolve, reject) =>
-    execFile(PYTHON, [SCRIPT, ...args], { timeout, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
-      (err, out, errOut) => (err ? reject(new Error((errOut || err.message).trim().split("\n").pop())) : resolve(out))));
+function run(args: string[], timeout = 20_000, input?: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile(PYTHON, [SCRIPT, ...args], { timeout, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, PYTHONIOENCODING: "utf-8" } },
+      (err, out, errOut) => (err ? reject(new Error((errOut || err.message).trim().split("\n").pop())) : resolve(out)));
+    if (input !== undefined && child.stdin) {
+      child.stdin.on("error", () => {});
+      child.stdin.end(input);
+    }
+  });
 }
 
 const fail = (e: unknown, status = 500) => NextResponse.json({ error: (e as Error).message }, { status });
@@ -38,14 +43,14 @@ export async function POST(req: NextRequest) {
   const body = (text ?? "").trim();
   if (!body) return NextResponse.json({ error: "Nothing to remember." }, { status: 400 });
   if (body.length > 20_000) return NextResponse.json({ error: "That's too long for one memory; save it as a wiki note instead." }, { status: 400 });
-  const args = ["remember", body, "--index"];
+  const args = ["remember", "--stdin", "--index"];
   if (title?.trim()) args.push("--title", title.trim().slice(0, 120));
   for (const t of (tags ?? []).slice(0, 8)) {
     const tag = t.toLowerCase().replace(/[^a-z0-9-]/g, "");
     if (tag) args.push("--tag", tag);
   }
   try {
-    return NextResponse.json(JSON.parse((await run(args, 120_000)).trim().split("\n")[0]));
+    return NextResponse.json(JSON.parse((await run(args, 120_000, body)).trim().split("\n")[0]));
   } catch (e) {
     return fail(e);
   }
