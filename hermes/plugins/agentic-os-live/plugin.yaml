@@ -1,0 +1,10 @@
+name: agentic-os-live
+version: 1.0.0
+description: "Mirrors the assistant's live turn (heard, thinking, tool in use, note being read, reply, model) into ~/.hermes/agentic-os/live.json so the Agentic OS Brain HUD can show it. Write-only, local, no network."
+author: "Agentic OS"
+hooks:
+  - pre_transcription
+  - pre_llm_call
+  - pre_tool_call
+  - post_llm_call
+  - agent_loop_stopped

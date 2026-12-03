@@ -23,6 +23,10 @@ export type Config = {
   hermes_token: string | null;
   last_check_for_updates: number | null;
   install_id: string;
+  /** Hermes profile the Console reports on (Brain view, Tools). Default: "default". */
+  hermes_profile?: string;
+  /** Node binary that has rea-agents installed globally (teardowns). Default: the Console's own Node. */
+  rea_node?: string;
 };
 
 const DEFAULTS: Omit<Config, "vault_path" | "install_id"> = {
@@ -58,7 +62,9 @@ export function getConfig(): Config {
     host: process.env.AGENTIC_OS_HOST,
     agent_name: process.env.AGENTIC_OS_AGENT_NAME,
     hermes_api_url: process.env.HERMES_API_URL,
-    hermes_token: process.env.HERMES_TOKEN ?? null,
+    hermes_token: process.env.HERMES_TOKEN,
+    hermes_profile: process.env.HERMES_PROFILE,
+    rea_node: process.env.REA_NODE,
   } as Partial<Config>;
 
   const merged: Config = {
@@ -71,8 +77,27 @@ export function getConfig(): Config {
     ),
   } as Config;
 
+  merged.vault_path = normalizeHostPath(merged.vault_path);
   cached = merged;
   return merged;
+}
+
+/**
+ * hermes/install.sh runs under Git Bash on Windows and writes $HOME-style
+ * paths such as "/c/Users/me/Documents/Second Brain". Node's path.resolve on
+ * win32 turns that into "C:\c\Users\…", so the vault silently looks empty.
+ * Translate MSYS drive paths and a leading "~" into real host paths.
+ */
+export function normalizeHostPath(p: string): string {
+  if (!p) return p;
+  if (p === "~" || p.startsWith("~/") || p.startsWith("~\\")) {
+    p = join(homedir(), p.slice(1));
+  }
+  if (process.platform === "win32") {
+    const m = p.match(/^\/([a-zA-Z])(?:\/(.*))?$/);
+    if (m) return `${m[1].toUpperCase()}:\\${(m[2] ?? "").replace(/\//g, "\\")}`;
+  }
+  return p;
 }
 
 export function clearConfigCache() {

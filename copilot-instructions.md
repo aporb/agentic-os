@@ -11,7 +11,7 @@ When suggesting code, follow these rules:
 - AVOID: productivity, efficient, automate, seamless, AI workforce, AI company, founding cohort, em-dash abuse, hedging language
 
 **Don't:**
-- Add a chat surface to the Next.js app (Hermes has chat)
+- Add a chat app (threads, history, a chat page) to the Next.js app; Hermes has chat. The voice dock's single text box and mic (`components/voice/voice-dock.tsx`) is the one exception.
 - Use paid search APIs — use `lib/search.ts` (ddgr → gogcli → browser fallback)
 - Add paid-tier feature flags
 - Push to git remote without explicit instruction

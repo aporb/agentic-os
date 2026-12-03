@@ -29,7 +29,7 @@ function humanize(seg: string): string {
 export function TopBar() {
   const path = usePathname();
   const segments = path.split("/").filter(Boolean);
-  const trail = segments.length === 0 ? ["Today"] : segments.map(humanize);
+  const trail = segments.length === 0 ? ["Brain"] : segments.map(humanize);
 
   return (
     <div className="hidden md:flex h-12 items-center justify-between border-b border-[hsl(var(--border-default))] px-6 dense">

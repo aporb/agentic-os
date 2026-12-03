@@ -15,14 +15,32 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
+  Network,
+  Orbit,
+  ScanSearch,
+  Wrench,
+  Images,
+  MonitorSmartphone,
+  BrainCircuit,
+  Bot,
+  Mail,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const items = [
-  { href: "/", label: "Today", icon: LayoutDashboard },
+  { href: "/", label: "Brain", icon: Orbit },
+  { href: "/today", label: "Today", icon: LayoutDashboard },
   { href: "/skills", label: "Skills", icon: Sparkles },
+  { href: "/inbox", label: "Inbox", icon: Mail },
+  { href: "/memory", label: "Memory", icon: BrainCircuit },
   { href: "/wiki", label: "Wiki", icon: BookOpen },
+  { href: "/graph", label: "Graph", icon: Network },
+  { href: "/sessions", label: "Sessions", icon: Bot },
+  { href: "/teardowns", label: "Teardowns", icon: ScanSearch },
+  { href: "/tools", label: "Tools", icon: Wrench },
+  { href: "/library", label: "Library", icon: Images },
+  { href: "/preview", label: "Preview", icon: MonitorSmartphone },
   { href: "/journal", label: "Journal", icon: CalendarDays },
   { href: "/sources", label: "Sources", icon: Inbox },
   { href: "/automations", label: "Automations", icon: Clock },

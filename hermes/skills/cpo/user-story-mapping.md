@@ -22,7 +22,7 @@ inputs:
     description: The primary user persona this epic serves — e.g. "solo founder", "analyst", "account admin"
     required: true
   - name: release_constraint
-    description: Optional scope constraint for the minimum viable slice — e.g. "must ship in 1 week" or "target: 3-day build"
+    description: 'Optional scope constraint for the minimum viable slice — e.g. "must ship in 1 week" or "target: 3-day build"'
     required: false
 output_artifact: "wiki/stories-[epic-slug].md"
 frequency: on-demand

@@ -21,9 +21,9 @@
  */
 
 import { getConfig } from "./config";
+import { hermesHome, profileEnv } from "./hermes-profile";
 import fs from "fs";
 import path from "path";
-import os from "os";
 
 // --------------------------------------------------------------------------
 // Types
@@ -149,7 +149,8 @@ class HermesClient {
     const cfg = getConfig();
     // Hermes api_server default port is 8642 (NOT 7421)
     this.baseUrl = (cfg.hermes_api_url ?? "http://127.0.0.1:8642").replace(/\/$/, "");
-    this.token = cfg.hermes_token ?? null;
+    // The gateway rejects requests without its API_SERVER_KEY; fall back to the profile's own key.
+    this.token = cfg.hermes_token ?? process.env.API_SERVER_KEY ?? profileEnv("API_SERVER_KEY");
   }
 
   private headers(extra?: Record<string, string>): Record<string, string> {
@@ -438,16 +439,55 @@ class HermesClient {
       extraHeaders["X-Hermes-Session-Id"] = options.sessionId;
     }
 
+    // Stream, then join the deltas. A non-streamed reply sends no headers until the
+    // whole agent turn ends, and Node's fetch gives up after 5 minutes without
+    // headers, so long tool-heavy turns died with "fetch failed". Streaming gets
+    // headers at once and Hermes sends a keepalive every ~10s while tools run.
     const res = await fetch(`${this.baseUrl}/v1/chat/completions`, {
       method: "POST",
-      headers: this.headers(extraHeaders),
-      body: JSON.stringify({ model: "hermes-agent", messages, stream: false }),
+      headers: { ...this.headers(extraHeaders), accept: "text/event-stream" },
+      body: JSON.stringify({ model: "hermes-agent", messages, stream: true }),
     });
-    if (!res.ok) throw new Error(`Chat failed: ${res.status}`);
-    const data = (await res.json()) as {
-      choices: Array<{ message: { content: string } }>;
+    if (!res.ok || !res.body) throw new Error(`Chat failed: ${res.status}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "";
+    let out = "";
+    const take = (block: string) => {
+      // Named events (hermes.tool.progress) and ": keepalive" comments carry no reply text.
+      if (/^event:/m.test(block)) return;
+      for (const line of block.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        const raw = line.slice(5).trim();
+        if (!raw || raw === "[DONE]") continue;
+        try {
+          const chunk = JSON.parse(raw) as {
+            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          };
+          const c = chunk.choices?.[0];
+          out += c?.delta?.content ?? c?.message?.content ?? "";
+        } catch {
+          /* partial or non-JSON line: skip */
+        }
+      }
     };
-    return data.choices?.[0]?.message?.content ?? "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+        let i: number;
+        while ((i = buf.indexOf("\n\n")) >= 0) {
+          take(buf.slice(0, i));
+          buf = buf.slice(i + 2);
+        }
+      }
+      if (buf.trim()) take(buf);
+    } finally {
+      reader.cancel().catch(() => {});
+    }
+    return out.trim();
   }
 
   // ------------------------------------------------------------------------
@@ -488,12 +528,12 @@ export function hermes(): HermesClient {
 // These are zero-latency fallbacks that work even when api_server is offline.
 // --------------------------------------------------------------------------
 
-const HERMES_HOME =
-  process.env.HERMES_HOME ?? path.join(os.homedir(), ".hermes");
-
-const STATE_DB_PATH = path.join(HERMES_HOME, "state.db");
-const CRON_JOBS_PATH = path.join(HERMES_HOME, "cron", "jobs.json");
-const GATEWAY_STATE_PATH = path.join(HERMES_HOME, "gateway_state.json");
+// The Console's Hermes profile (e.g. <root>/profiles/jarvis), not just the install root: jobs, sessions and
+// gateway state live per profile. Resolved per call so a profile switch doesn't need a restart.
+const home = () => hermesHome();
+const STATE_DB_PATH = () => path.join(home(), "state.db");
+const CRON_JOBS_PATH = () => path.join(home(), "cron", "jobs.json");
+const GATEWAY_STATE_PATH = () => path.join(home(), "gateway_state.json");
 
 /**
  * Read recent sessions directly from ~/.hermes/state.db (SQLite, WAL mode).
@@ -509,7 +549,7 @@ export async function readSessionsFromDisk(
 ): Promise<HermesSession[]> {
   try {
     const Database = (await import("better-sqlite3")).default;
-    const db = new Database(STATE_DB_PATH, {
+    const db = new Database(STATE_DB_PATH(), {
       readonly: true,
       fileMustExist: true,
     });
@@ -556,7 +596,7 @@ export async function readSessionsFromDisk(
  */
 export function readJobsFromDisk(): HermesJob[] {
   try {
-    const raw = fs.readFileSync(CRON_JOBS_PATH, "utf8");
+    const raw = fs.readFileSync(CRON_JOBS_PATH(), "utf8");
     const parsed = JSON.parse(raw) as { jobs: HermesJob[] };
     return parsed.jobs ?? [];
   } catch {
@@ -571,7 +611,7 @@ export function readJobsFromDisk(): HermesJob[] {
  */
 export function readGatewayStateFromDisk(): HermesStatus {
   try {
-    const raw = fs.readFileSync(GATEWAY_STATE_PATH, "utf8");
+    const raw = fs.readFileSync(GATEWAY_STATE_PATH(), "utf8");
     const parsed = JSON.parse(raw) as {
       gateway_state: string;
       platforms: Record<

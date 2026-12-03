@@ -19,7 +19,7 @@ inputs:
     description: The items to prioritize — either a list of Linear ticket IDs, a plain-text list, or "all" to pull from Linear
     required: true
   - name: scoring_weights
-    description: Optional override for scoring weights as JSON, e.g. {"impact": 0.5, "effort": 0.3, "urgency": 0.2}. Defaults to equal thirds.
+    description: 'Optional override for scoring weights as JSON, e.g. {"impact": 0.5, "effort": 0.3, "urgency": 0.2}. Defaults to equal thirds.'
     required: false
   - name: context
     description: Any strategic context that should influence the ranking — e.g. "we're heads-down on retention this sprint" or "preparing for a demo next week"

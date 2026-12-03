@@ -7,7 +7,7 @@
 #   3. Optionally initializes vault as a private GitHub repo (gh auth login + gh repo create)
 #   4. Asks 3 persona-wizard questions, writes a generic ~/.hermes/persona.md
 #   5. Copies shipped skill packs to ~/.hermes/skills/agentic-os/
-#   6. Registers two crons via the bridge: vault-index-sync, daily-standup
+#   6. Registers the memory-sync Hermes cron (other crons come from the bridge)
 #   7. Runs npm install + npm run build
 #   8. Generates ephemeral session token at ~/.hermes/agentic-os/token
 #   9. Starts the Next.js server on the configured port
@@ -237,8 +237,19 @@ finalize() {
   chmod 600 "$APP_STATE_DIR/token"
   ok "Token at $APP_STATE_DIR/token"
 
-  step "Registering crons (via Hermes bridge)"
-  warn "Cron registration is bridge work — invoke /agentic-os register-crons after first start"
+  step "Registering the memory-sync cron"
+  if command -v hermes >/dev/null 2>&1; then
+    if python3 "$APP_DIR/scripts/memory.py" --install-cron; then
+      ok "memory-sync registered (every 6 hours)"
+    else
+      warn "Could not register memory-sync; run: python3 $APP_DIR/scripts/memory.py --install-cron"
+    fi
+  else
+    warn "hermes CLI not found; after installing Hermes run: python3 $APP_DIR/scripts/memory.py --install-cron"
+  fi
+
+  step "Registering other crons (via Hermes bridge)"
+  warn "Use the cron-register bridge skill for additional automations"
 
   step "Ready to launch"
   echo
