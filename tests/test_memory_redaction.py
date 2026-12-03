@@ -6,6 +6,7 @@ Run: python3 tests/test_memory_redaction.py
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -64,14 +65,17 @@ class RedactionTest(unittest.TestCase):
         self.assertIn('title: "Leaked [redacted key]"', text)
 
     def test_imported_chat_without_id_scrubs_fallback_slug(self):
-        original = getattr(memory, "chatgpt_sessions")
-        setattr(memory, "chatgpt_sessions", lambda src, since: iter([
-            ("", "2026-12-02", [("user", "hello")], {"original_title": f"Leaked {KEY}"})
-        ]))
-        try:
-            memory.run_import("chatgpt", str(self.vault / "export.json"), None)
-        finally:
-            setattr(memory, "chatgpt_sessions", original)
+        export = self.vault / "conversations.json"
+        export.write_text(json.dumps([{
+            "title": f"Leaked {KEY}",
+            "current_node": "n1",
+            "mapping": {"n1": {"id": "n1", "parent": None,
+                               "message": {"author": {"role": "user"}, "content": {"parts": ["hello"]}}}},
+        }]), encoding="utf-8")
+        sessions = list(memory.chatgpt_sessions(export, None))
+        self.assertEqual(len(sessions), 1)
+        self.assertNotIn(memory.slug(KEY), sessions[0][0])
+        memory.run_import("chatgpt", str(export), None)
         note = next((self.vault / "sources" / "chats" / "chatgpt").glob("*.md"))
         self.assertNotIn(memory.slug(KEY), note.name)
         self.assertNotIn(KEY, note.read_text(encoding="utf-8"))
