@@ -224,7 +224,7 @@ The AGENTS.md convention is explicit:
 
 > "All `/api/*` routes call `validateToken()` first."
 
-Every other API route in the codebase uses `validateToken()`:
+Every other API route in the codebase uses `validateToken()`, except the deliberate unauthenticated probes `/api/health` and `/api/hermes-status`:
 - `/api/auth` ✅
 - `/api/vault/[...path]` ✅
 - `/api/hermes/[...path]` ✅
@@ -232,7 +232,7 @@ Every other API route in the codebase uses `validateToken()`:
 - `/api/search` ✅
 - `/api/skills/*` ✅
 
-**The three insights routes are the only ones without auth:**
+**The three insights routes are the only unintended auth gaps:**
 - `/api/insights/route.ts` ❌ **No `validateToken()` call**
 - `/api/insights/profile/[id]/route.ts` ❌ **No `validateToken()` call**
 - `/api/insights/export/route.ts` ❌ **No `validateToken()` call**

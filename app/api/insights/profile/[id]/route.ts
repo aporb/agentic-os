@@ -6,7 +6,7 @@ import { getProfileDeepDive } from "@/lib/insights";
  * GET /api/insights/profile/{id}
  *
  * Returns deep dive for a specific profile.
- * Requires the session token (see lib/auth.ts), like every other /api route.
+ * Requires the session token (see lib/auth.ts), as do the other authenticated /api routes.
  */
 export const dynamic = "force-dynamic";
 
