@@ -20,7 +20,7 @@ Apply these rules in:
 
 ## Don't
 
-- Don't add a chat app (threads, history, a chat page) to the Next.js app; Hermes already has chat. The one exception is the voice dock (`components/voice/voice-dock.tsx`): a single text box and mic that send one turn to Hermes and show one reply. Keep it that small.
+- Don't add a chat app (threads, history, a chat page) to the Next.js app; Hermes already has chat. The one approved exception is the voice dock (`components/voice/voice-dock.tsx`): one bottom-corner pill with a text box and mic, one turn per request, a hands-free wake word and a short follow-up window, at most the last 8 turns of context, and one reply. No threaded chat page or history page. Owner-approved 2026-12-02.
 - Don't introduce paid search APIs (Tavily / Perplexity / Bing) — use the `ddgr` → `gogcli` → browser cascade in `lib/search.ts`
 - Don't add paid-tier feature flags — Kodax features live in a separate private repo
 - Don't push to git remote unless the user asks
